@@ -353,9 +353,25 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     });
     assert.equal(bad.data.result, 'INVALID_SIGNATURE');
 
-    // First CHECK_IN succeeds
+    // Public Google Lens verification URL returns safe pass info & rejects tampered signature
+    const pubValid = await adminClient.request<{ valid: boolean; pass: { title: string } }>(
+      'GET',
+      `/api/passes/public-verify?token=${encodeURIComponent(qr)}`
+    );
+    assert.equal(pubValid.status, 200);
+    assert.equal(pubValid.data.valid, true);
+    assert.equal(pubValid.data.pass.title, 'Test Fort Entry');
+
+    const pubBad = await adminClient.request<{ valid: boolean; result: string }>(
+      'GET',
+      `/api/passes/public-verify?token=${encodeURIComponent(`${qr.slice(0, -2)}ff`)}`
+    );
+    assert.equal(pubBad.data.valid, false);
+    assert.equal(pubBad.data.result, 'INVALID_SIGNATURE');
+
+    // First CHECK_IN succeeds (even when given full deployed URL from QR scan)
     const first = await adminClient.request<{ valid: boolean; result: string }>('POST', '/api/checkin/scan', {
-      qrPayload: qr,
+      qrPayload: `https://tourify.vercel.app/pass-verify?token=${encodeURIComponent(qr)}`,
       action: 'CHECK_IN',
     });
     assert.equal(first.data.valid, true);

@@ -116,6 +116,17 @@ export async function verifyAndOptionallyConsumeQrTx(
   }
 ) {
   const sigCheck = verifyQrSignature(params.qrPayload);
+  let normalizedToken = params.qrPayload.trim();
+  if (normalizedToken.includes('token=')) {
+    try {
+      const parsed = new URL(normalizedToken);
+      const t = parsed.searchParams.get('token');
+      if (t) normalizedToken = t.trim();
+    } catch {
+      const m = normalizedToken.match(/[?&]token=([^&]+)/);
+      if (m) normalizedToken = decodeURIComponent(m[1]).trim();
+    }
+  }
   if (!sigCheck.validFormat || !sigCheck.validSignature) {
     await tx.query(
       `INSERT INTO qr_verifications (id, pass_kind, pass_id, pass_code, verified_by_id, result, reason)
@@ -155,7 +166,7 @@ export async function verifyAndOptionallyConsumeQrTx(
     }
 
     const pass = res.rows[0];
-    if (pass.qr_payload !== params.qrPayload.trim()) {
+    if (pass.qr_payload !== normalizedToken) {
       return { valid: false, result: 'INVALID_SIGNATURE', message: 'QR payload does not match stored pass.' };
     }
 
@@ -276,7 +287,7 @@ export async function verifyAndOptionallyConsumeQrTx(
   }
 
   const stay = res.rows[0];
-  if (stay.qr_payload !== params.qrPayload.trim()) {
+  if (stay.qr_payload !== normalizedToken) {
     return { valid: false, result: 'INVALID_SIGNATURE', message: 'QR payload does not match stored stay pass.' };
   }
 

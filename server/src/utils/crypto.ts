@@ -83,7 +83,19 @@ export function verifyQrSignature(qrPayload: string): {
   passCode: string;
   nonce: string;
 } {
-  const parts = qrPayload.trim().split('.');
+  let raw = qrPayload.trim();
+  // Support URLs encoded in QR codes (https://.../pass-verify?token=TFY1...)
+  if (raw.includes('token=')) {
+    try {
+      const parsed = new URL(raw);
+      const t = parsed.searchParams.get('token');
+      if (t) raw = t.trim();
+    } catch {
+      const m = raw.match(/[?&]token=([^&]+)/);
+      if (m) raw = decodeURIComponent(m[1]).trim();
+    }
+  }
+  const parts = raw.split('.');
   if (parts.length !== 4 || parts[0] !== 'TFY1') {
     return { validFormat: false, validSignature: false, passCode: '', nonce: '' };
   }

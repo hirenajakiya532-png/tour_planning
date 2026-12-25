@@ -88,9 +88,12 @@ export function DigitalPassCard({
   const isInactive = ['USED', 'EXPIRED', 'REVOKED', 'CANCELLED', 'CHECKED_OUT'].includes(status);
 
   useEffect(() => {
-    QRCode.toDataURL(qrPayload, {
+    // Encode a real clickable verification URL so Google Lens & phone cameras
+    // open the live hotel / pass information page on the deployed domain.
+    const verifyUrl = `${window.location.origin}/pass-verify?token=${encodeURIComponent(qrPayload)}`;
+    QRCode.toDataURL(verifyUrl, {
       errorCorrectionLevel: 'M',
-      width: 280,
+      width: 300,
       margin: 1,
       color: { dark: '#0B1F3A', light: '#FFFFFF' },
     })
