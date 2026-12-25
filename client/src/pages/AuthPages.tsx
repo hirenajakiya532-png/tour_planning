@@ -1,8 +1,46 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ShieldCheck, Lock, Mail, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Lock, Mail, ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
+
+function PasswordInput({
+  value,
+  onChange,
+  placeholder = '••••••••',
+  minLength,
+  required = true,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  placeholder?: string;
+  minLength?: number;
+  required?: boolean;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative mt-1">
+      <input
+        type={show ? 'text' : 'password'}
+        required={required}
+        minLength={minLength}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="input-field !pr-10"
+        placeholder={placeholder}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        aria-label={show ? 'Hide password' : 'Show password'}
+        title={show ? 'Hide password' : 'Show password'}
+        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-navy-900 dark:hover:text-white"
+      >
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  );
+}
 
 export function LoginPage() {
   const [email, setEmail] = useState('');
@@ -64,14 +102,7 @@ export function LoginPage() {
                 Forgot password?
               </Link>
             </div>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input-field mt-1"
-              placeholder="••••••••"
-            />
+            <PasswordInput value={password} onChange={setPassword} placeholder="••••••••" />
           </div>
           <button disabled={busy} className="btn-accent w-full !py-3">
             {busy ? 'Signing in...' : 'Sign In'} <ArrowRight className="h-4 w-4" />
@@ -231,13 +262,10 @@ export function RegisterPage() {
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Password</label>
-              <input
-                type="password"
-                required
-                minLength={8}
+              <PasswordInput
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="input-field mt-1"
+                onChange={setPassword}
+                minLength={8}
                 placeholder="Create a strong password"
               />
               <ul className="mt-2 grid grid-cols-1 gap-1 text-[11px]">
@@ -364,7 +392,12 @@ export function ResetPasswordPage() {
         {err && <div className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</div>}
         <form onSubmit={submit} className="mt-5 space-y-4">
           <input value={token} onChange={(e) => setToken(e.target.value)} className="input-field font-mono text-xs" placeholder="Reset token" required />
-          <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="input-field" placeholder="New password (8+ chars, Aa1)" required />
+          <PasswordInput
+            value={newPassword}
+            onChange={setNewPassword}
+            minLength={8}
+            placeholder="New password (8+ chars, Aa1@)"
+          />
           <button className="btn-accent w-full">Update Password</button>
         </form>
       </div>
