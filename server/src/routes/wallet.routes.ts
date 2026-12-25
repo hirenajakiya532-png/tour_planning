@@ -1,9 +1,21 @@
 import { Router } from 'express';
+import PDFDocument from 'pdfkit';
 import { db } from '../db/client.js';
 import { requireAuth } from '../middleware/auth.js';
 import { ensureWallet } from '../services/wallet.service.js';
 
 export const walletRouter = Router();
+
+function fmtRs(paise: number | string | null | undefined): string {
+  const num = Number(paise || 0) / 100;
+  return `Rs. ${num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function fmtDate(val: unknown): string {
+  const d = new Date(String(val));
+  if (Number.isNaN(d.getTime())) return String(val || '');
+  return d.toISOString().slice(0, 16).replace('T', ' ');
+}
 
 walletRouter.get('/', requireAuth, async (req, res, next) => {
   try {
@@ -54,17 +66,129 @@ walletRouter.get('/statement', requireAuth, async (req, res, next) => {
       [wallet.id]
     );
 
-    const header = 'ID,Type,Amount_INR,Balance_After_INR,Category,Description,Timestamp\n';
-    const csvRows = txRes.rows.map((r) => {
-      const desc = `"${String(r.description).replace(/"/g, '""')}"`;
-      const amt = (Number(r.amount_paise) / 100).toFixed(2);
-      const bal = r.balance_after_paise !== null ? (Number(r.balance_after_paise) / 100).toFixed(2) : '';
-      return `${r.id},${r.entry_type},${amt},${bal},${r.category},${desc},${new Date(String(r.created_at)).toISOString()}`;
-    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename="tourify-wallet-statement.pdf"');
 
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="tourify-wallet-statement.csv"');
-    res.send(header + csvRows.join('\n'));
+    const doc = new PDFDocument({ size: 'A4', margin: 40 });
+    doc.pipe(res);
+
+    // Header Banner
+    doc.rect(0, 0, doc.page.width, 84).fill('#0B1F3A');
+    doc.rect(0, 84, doc.page.width, 4).fill('#F97316');
+
+    doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(22).text('TOURIFY', 40, 24);
+    doc.fillColor('#38BDF8').font('Helvetica').fontSize(10).text('WALLET ACCOUNT STATEMENT', 40, 52);
+    doc
+      .fillColor('#CBD5E1')
+      .font('Helvetica')
+      .fontSize(9)
+      .text(`Generated: ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, 350, 34, {
+        width: 205,
+        align: 'right',
+      });
+
+    // Account Summary Card
+    let y = 108;
+    doc.roundedRect(40, y, 515, 72, 8).fill('#F8FAFC').stroke('#E2E8F0');
+    doc.fillColor('#64748B').font('Helvetica-Bold').fontSize(8).text('ACCOUNT HOLDER', 56, y + 14);
+    doc.fillColor('#0B1F3A').font('Helvetica-Bold').fontSize(12).text(req.user!.fullName, 56, y + 27);
+    doc.fillColor('#475569').font('Helvetica').fontSize(9).text(req.user!.email, 56, y + 45);
+
+    doc
+      .fillColor('#64748B')
+      .font('Helvetica-Bold')
+      .fontSize(8)
+      .text('CURRENT BALANCE', 360, y + 14, { width: 180, align: 'right' });
+    doc
+      .fillColor('#0B1F3A')
+      .font('Helvetica-Bold')
+      .fontSize(18)
+      .text(fmtRs(wallet.balance_paise), 330, y + 28, { width: 210, align: 'right' });
+    doc
+      .fillColor('#64748B')
+      .font('Helvetica')
+      .fontSize(8)
+      .text(`Transactions: ${txRes.rows.length} | Currency: INR`, 330, y + 52, {
+        width: 210,
+        align: 'right',
+      });
+
+    // Table Header
+    y = 202;
+    const drawTableHeader = (topY: number) => {
+      doc.rect(40, topY, 515, 24).fill('#0F294A');
+      doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(8);
+      doc.text('DATE (UTC)', 48, topY + 8, { width: 88 });
+      doc.text('TYPE', 138, topY + 8, { width: 46 });
+      doc.text('DESCRIPTION', 186, topY + 8, { width: 194 });
+      doc.text('AMOUNT', 382, topY + 8, { width: 82, align: 'right' });
+      doc.text('BALANCE', 466, topY + 8, { width: 81, align: 'right' });
+      return topY + 24;
+    };
+
+    y = drawTableHeader(y);
+
+    if (txRes.rows.length === 0) {
+      doc.fillColor('#64748B').font('Helvetica').fontSize(10).text('No wallet transactions found.', 40, y + 20, {
+        width: 515,
+        align: 'center',
+      });
+    } else {
+      txRes.rows.forEach((row, idx) => {
+        if (y > 760) {
+          doc.addPage();
+          y = drawTableHeader(40);
+        }
+        const rowH = 26;
+        if (idx % 2 === 1) {
+          doc.rect(40, y, 515, rowH).fill('#F8FAFC');
+        }
+        doc.moveTo(40, y + rowH).lineTo(555, y + rowH).strokeColor('#E2E8F0').lineWidth(0.5).stroke();
+
+        const isCredit = row.entry_type === 'CREDIT';
+        const desc = String(row.description || '').slice(0, 46);
+        doc.fillColor('#475569').font('Helvetica').fontSize(7.5).text(fmtDate(row.created_at), 48, y + 9, {
+          width: 88,
+        });
+        doc
+          .fillColor(isCredit ? '#059669' : '#DC2626')
+          .font('Helvetica-Bold')
+          .fontSize(7.5)
+          .text(String(row.entry_type), 138, y + 9, { width: 46 });
+        doc.fillColor('#0F172A').font('Helvetica').fontSize(8).text(desc, 186, y + 9, { width: 194 });
+        doc
+          .fillColor(isCredit ? '#059669' : '#DC2626')
+          .font('Helvetica-Bold')
+          .fontSize(8)
+          .text(`${isCredit ? '+' : '-'}${fmtRs(row.amount_paise as number)}`, 382, y + 9, {
+            width: 82,
+            align: 'right',
+          });
+        doc
+          .fillColor('#0F172A')
+          .font('Helvetica')
+          .fontSize(8)
+          .text(row.balance_after_paise !== null ? fmtRs(row.balance_after_paise as number) : '-', 466, y + 9, {
+            width: 81,
+            align: 'right',
+          });
+        y += rowH;
+      });
+    }
+
+    // Footer
+    doc
+      .fillColor('#94A3B8')
+      .font('Helvetica')
+      .fontSize(7.5)
+      .text(
+        'This statement is electronically generated by TOURIFY and reflects all settled wallet ledger entries.',
+        40,
+        Math.min(y + 24, 790),
+        { width: 515, align: 'center' }
+      );
+
+    doc.end();
   } catch (err) {
     next(err);
   }

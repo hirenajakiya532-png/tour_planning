@@ -258,6 +258,16 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
        FROM wallet_transactions`
     );
     assert.equal(ledgerCheck.rows[0].debits, ledgerCheck.rows[0].credits);
+
+    // Wallet statement downloads as real PDF (not CSV)
+    const pdfRes = await fetch(`${baseUrl}/api/wallet/statement`, {
+      headers: { Cookie: client['cookieHeader']() },
+    });
+    assert.equal(pdfRes.status, 200);
+    assert.match(pdfRes.headers.get('content-type') || '', /application\/pdf/i);
+    assert.match(pdfRes.headers.get('content-disposition') || '', /tourify-wallet-statement\.pdf/i);
+    const pdfBuf = Buffer.from(await pdfRes.arrayBuffer());
+    assert.equal(pdfBuf.subarray(0, 5).toString('ascii'), '%PDF-');
   });
 
   it('Hotel booking prevents double booking, issues Stay Pass, and refunds on cancellation', async () => {

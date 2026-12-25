@@ -94,8 +94,8 @@ export function WalletPage() {
             TOURIFY Digital Wallet
           </h1>
         </div>
-        <a href="/api/wallet/statement" className="btn-secondary !py-2">
-          <Download className="h-4 w-4" /> Export CSV Statement
+        <a href="/api/wallet/statement" download="tourify-wallet-statement.pdf" className="btn-secondary !py-2">
+          <Download className="h-4 w-4" /> Download PDF Statement
         </a>
       </div>
 
