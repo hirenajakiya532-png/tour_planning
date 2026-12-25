@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  LayoutDashboard,
   Compass,
   Plus,
   Users,
@@ -16,12 +17,14 @@ import {
   ScanLine,
   Camera,
   CameraOff,
+  Ticket,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDate, formatInrFromPaise, statusBadgeClass } from '../lib/utils';
+import { PartnerShell } from '../components/layout/PartnerShell';
 
-type Tab = 'tours' | 'requests' | 'scanner';
+type Tab = 'overview' | 'tours' | 'requests' | 'scanner';
 
 interface BarcodeDetectorLike {
   detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
@@ -30,7 +33,7 @@ interface BarcodeDetectorLike {
 export function TourPortalPage() {
   const { user, notify } = useAuth();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<Tab>('tours');
+  const [tab, setTab] = useState<Tab>('overview');
 
   // Create Tour Form
   const [title, setTitle] = useState('');
@@ -142,7 +145,7 @@ export function TourPortalPage() {
       const BD = (window as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => BarcodeDetectorLike })
         .BarcodeDetector;
       if (!BD) {
-        setCameraError('Live auto-detect requires Chrome/Edge/Android. Paste the QR link below.');
+        setCameraError('Live auto-detect requires Chrome, Edge, or Android. Paste the scanned link below.');
         return;
       }
       const detector = new BD({ formats: ['qr_code'] });
@@ -152,7 +155,7 @@ export function TourPortalPage() {
           const codes = await detector.detect(videoRef.current);
           if (codes.length > 0 && codes[0].rawValue) {
             setQrInput(codes[0].rawValue);
-            notify('Client QR scanned! Click Confirm & Get Paid.', 'success');
+            notify('Client QR scanned! Click Confirm & Credit Wallet.', 'success');
             stopCamera();
           }
         } catch {
@@ -188,96 +191,133 @@ export function TourPortalPage() {
   const requests = portalQ.data?.clientRequests || [];
   const destinations = portalQ.data?.destinations || [];
   const walletBalancePaise = portalQ.data?.walletBalancePaise ?? 0;
+  const activeQrCount = requests.filter((r) => r.pass_status === 'ACTIVE').length;
+  const completedCount = requests.filter((r) => r.pass_status === 'USED').length;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      {/* Header + Live Tour Wallet */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">Tour Operator Console</span>
-          <h1 className="mt-1 font-display text-3xl font-extrabold text-navy-900 dark:text-white flex items-center gap-2">
-            <Compass className="h-8 w-8 text-sky-500" /> My Tour Portal
-          </h1>
-          <p className="text-sm text-slate-500">Manage tour details & pricing, client requests, QR check-ins, and wallet payouts.</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            to="/wallet"
-            className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs hover:border-emerald-400 dark:border-emerald-800/60 dark:bg-emerald-950/40"
-          >
-            <Wallet className="h-4 w-4 text-emerald-600" />
-            <div>
-              <div className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Tour Wallet</div>
-              <div className="font-display text-base font-extrabold text-navy-900 dark:text-white">
-                {formatInrFromPaise(walletBalancePaise)}
+    <PartnerShell
+      badgeText="Tour Operator Partner"
+      title="Tour Operator Dashboard"
+      subtitle="Publish tour packages and pricing, review client booking requests, scan QR passes, and withdraw earnings."
+      gradientClass="from-navy-950 via-sky-900 to-emerald-700"
+      walletLabel="Tour Wallet"
+      walletBalancePaise={walletBalancePaise}
+      activeTab={tab}
+      onSelectTab={(k) => {
+        if (k !== 'scanner') stopCamera();
+        setTab(k as Tab);
+      }}
+      kpis={[
+        { label: 'Published Tours', value: tours.length, icon: Compass, accentClass: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15 dark:text-sky-300' },
+        { label: 'Client Requests', value: requests.length, icon: Users, accentClass: 'bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300' },
+        { label: 'Active QR Passes', value: activeQrCount, icon: Ticket, accentClass: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300' },
+        { label: 'Verified Tours', value: completedCount, icon: CheckCircle2, accentClass: 'bg-navy-50 text-navy-700 dark:bg-navy-800 dark:text-sky-200' },
+      ]}
+      tabs={[
+        { key: 'overview', label: 'Overview', icon: LayoutDashboard },
+        { key: 'tours', label: 'My Tours & Pricing', icon: Compass, badge: tours.length },
+        { key: 'requests', label: 'Client Requests', icon: Users, badge: requests.length },
+        { key: 'scanner', label: 'Scan Client QR', icon: ScanLine },
+      ]}
+    >
+      {/* OVERVIEW TAB */}
+      {tab === 'overview' && (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <button
+              onClick={() => {
+                setTab('scanner');
+                setTimeout(() => startCamera(), 120);
+              }}
+              className="card-surface p-5 text-left flex items-center gap-4 hover:border-emerald-400 group"
+            >
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500 text-white shrink-0 group-hover:scale-105 transition-transform">
+                <Camera className="h-6 w-6" />
+              </span>
+              <div>
+                <div className="font-display font-bold text-navy-900 dark:text-white">Scan Client Tour QR</div>
+                <div className="text-xs text-slate-500">Confirm pickup & credit Tour Wallet</div>
               </div>
-            </div>
-          </Link>
-          <button
-            onClick={() => {
-              stopCamera();
-              setTab('tours');
-            }}
-            className={tab === 'tours' ? 'btn-primary !py-2' : 'btn-secondary !py-2'}
-          >
-            <Compass className="h-4 w-4" /> My Tours ({tours.length})
-          </button>
-          <button
-            onClick={() => {
-              stopCamera();
-              setTab('requests');
-            }}
-            className={tab === 'requests' ? 'btn-primary !py-2' : 'btn-secondary !py-2'}
-          >
-            <Users className="h-4 w-4" /> Client Requests ({requests.length})
-          </button>
-          <button onClick={() => setTab('scanner')} className={tab === 'scanner' ? 'btn-accent !py-2' : 'btn-secondary !py-2'}>
-            <ScanLine className="h-4 w-4" /> Scan QR
-          </button>
-        </div>
-      </div>
+            </button>
 
+            <button onClick={() => setTab('tours')} className="card-surface p-5 text-left flex items-center gap-4 hover:border-sky-400">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-500 text-white shrink-0">
+                <Plus className="h-6 w-6" />
+              </span>
+              <div>
+                <div className="font-display font-bold text-navy-900 dark:text-white">Add Tour Package & Price</div>
+                <div className="text-xs text-slate-500">Publish itinerary, transport & inclusions</div>
+              </div>
+            </button>
+          </div>
+
+          <div className="card-surface p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white">Recent Client Requests</h2>
+              <button onClick={() => setTab('requests')} className="text-xs font-bold text-sky-600 hover:underline">
+                View All →
+              </button>
+            </div>
+            <div className="space-y-2.5">
+              {requests.slice(0, 4).map((r) => (
+                <div key={String(r.id)} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs dark:border-navy-800 dark:bg-navy-950/60">
+                  <div>
+                    <div className="font-semibold text-navy-900 dark:text-white">{String(r.client_name)} · {String(r.tour_title)}</div>
+                    <div className="text-slate-500 mt-0.5">{formatDate(String(r.travel_date))} · {String(r.travelers)} traveler(s)</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-emerald-600">{formatInrFromPaise(r.total_paise as number)}</span>
+                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusBadgeClass(String(r.pass_status || r.status))}`}>
+                      {String(r.pass_status || r.status)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+              {requests.length === 0 && (
+                <p className="py-4 text-center text-sm text-slate-400">No client tour requests yet.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MY TOURS & ADD TOUR TAB */}
       {tab === 'tours' && (
-        <div className="mt-8 grid gap-6 lg:grid-cols-12">
+        <div className="space-y-6">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               createTour.mutate();
             }}
-            className="lg:col-span-5 card-surface p-6 space-y-3 h-fit"
+            className="card-surface p-6 space-y-3"
           >
             <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white flex items-center gap-2">
               <Plus className="h-5 w-5 text-orange-500" /> Add Tour Details & Price
             </h2>
-            <input required value={title} onChange={(e) => setTitle(e.target.value)} className="input-field text-sm" placeholder="Tour package title" />
-            <div className="grid grid-cols-2 gap-2">
-              <select value={destinationSlug} onChange={(e) => setDestinationSlug(e.target.value)} className="input-field text-xs">
-                {destinations.map((d) => (
-                  <option key={d.slug} value={d.slug}>{d.name}</option>
-                ))}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input required value={title} onChange={(e) => setTitle(e.target.value)} className="input-field text-sm" placeholder="Tour package title" />
+              <select value={destinationSlug} onChange={(e) => setDestinationSlug(e.target.value)} className="input-field text-sm">
+                {destinations.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
               </select>
-              <input type="number" min={1} max={30} value={durationDays} onChange={(e) => setDurationDays(Number(e.target.value))} className="input-field text-xs" placeholder="Days" />
+              <input type="number" min={1} max={30} value={durationDays} onChange={(e) => setDurationDays(Number(e.target.value))} className="input-field text-sm" placeholder="Duration (days)" />
+              <input type="number" min={100} value={priceInr} onChange={(e) => setPriceInr(e.target.value)} className="input-field text-sm" placeholder="Price ₹ / person" />
+              <input type="number" min={1} max={100} value={maxGroupSize} onChange={(e) => setMaxGroupSize(Number(e.target.value))} className="input-field text-sm" placeholder="Max group size" />
+              <input required value={transportInfo} onChange={(e) => setTransportInfo(e.target.value)} className="input-field text-sm" placeholder="Transport (e.g. AC Coach + Guide)" />
+              <textarea required rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} className="input-field text-sm sm:col-span-2" placeholder="Full tour itinerary / summary" />
+              <input value={highlightsText} onChange={(e) => setHighlightsText(e.target.value)} className="input-field text-sm" placeholder="Highlights (comma-separated)" />
+              <input value={inclusionsText} onChange={(e) => setInclusionsText(e.target.value)} className="input-field text-sm" placeholder="Inclusions (comma-separated)" />
+              <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="input-field text-sm sm:col-span-2" placeholder="Photo URL (optional)" />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <input type="number" min={100} value={priceInr} onChange={(e) => setPriceInr(e.target.value)} className="input-field text-xs" placeholder="Price ₹ / person" />
-              <input type="number" min={1} max={100} value={maxGroupSize} onChange={(e) => setMaxGroupSize(Number(e.target.value))} className="input-field text-xs" placeholder="Max group" />
-            </div>
-            <input required value={transportInfo} onChange={(e) => setTransportInfo(e.target.value)} className="input-field text-xs" placeholder="Transport (e.g. AC Coach + Guide)" />
-            <textarea required rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} className="input-field text-xs" placeholder="Full tour itinerary / summary" />
-            <input value={highlightsText} onChange={(e) => setHighlightsText(e.target.value)} className="input-field text-xs" placeholder="Highlights (comma-separated)" />
-            <input value={inclusionsText} onChange={(e) => setInclusionsText(e.target.value)} className="input-field text-xs" placeholder="Inclusions (comma-separated)" />
-            <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="input-field text-xs" placeholder="Photo URL (optional)" />
-            <button disabled={createTour.isPending} className="btn-accent w-full">
+            <button disabled={createTour.isPending} className="btn-accent">
               {createTour.isPending ? 'Publishing...' : 'Publish Tour Package'}
             </button>
           </form>
 
-          <div className="lg:col-span-7 space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             {tours.map((t) => (
-              <div key={String(t.id)} className="card-surface p-4 flex flex-col sm:flex-row gap-4">
-                <img src={String(t.image_url)} alt={String(t.title)} className="h-28 w-full sm:w-36 rounded-xl object-cover shrink-0" />
-                <div className="flex-1 min-w-0">
+              <div key={String(t.id)} className="card-surface overflow-hidden">
+                <img src={String(t.image_url)} alt={String(t.title)} className="h-40 w-full object-cover" />
+                <div className="p-4">
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="font-display font-bold text-navy-900 dark:text-white">{String(t.title)}</h3>
                     <span className="font-display font-extrabold text-orange-600 shrink-0">
@@ -285,25 +325,20 @@ export function TourPortalPage() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-slate-500 line-clamp-2">{String(t.summary)}</p>
-                  <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
+                  <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
                     <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5 text-sky-500" /> {String(t.duration_days)} Days</span>
                     <span className="flex items-center gap-1"><Bus className="h-3.5 w-3.5 text-orange-500" /> {String(t.transport_info)}</span>
-                    <span className="flex items-center gap-1"><Users className="h-3.5 w-3.5 text-emerald-500" /> Max {String(t.max_group_size)}</span>
                   </div>
                 </div>
               </div>
             ))}
-            {tours.length === 0 && (
-              <div className="card-surface p-10 text-center text-sm text-slate-400">
-                No tours yet. Add your first tour package on the left!
-              </div>
-            )}
           </div>
         </div>
       )}
 
+      {/* CLIENT REQUESTS TAB */}
       {tab === 'requests' && (
-        <div className="mt-8 card-surface p-6">
+        <div className="card-surface p-6">
           <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white mb-4">
             Client Requests & Tour Bookings ({requests.length})
           </h2>
@@ -352,34 +387,33 @@ export function TourPortalPage() {
               </div>
             ))}
             {requests.length === 0 && (
-              <p className="py-10 text-center text-sm text-slate-400">
-                No client tour requests yet. Once clients book your tours, their details and QR pass will appear here.
-              </p>
+              <p className="py-10 text-center text-sm text-slate-400">No client tour requests yet.</p>
             )}
           </div>
         </div>
       )}
 
+      {/* SCAN CLIENT QR TAB */}
       {tab === 'scanner' && (
-        <div className="mt-8 grid gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-6 card-surface p-6 space-y-4">
+        <div className="grid gap-6 xl:grid-cols-2">
+          <div className="card-surface p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white flex items-center gap-2">
                 <Camera className="h-5 w-5 text-sky-500" /> Scan Client Tour QR
               </h2>
               {cameraActive ? (
                 <button onClick={stopCamera} className="btn-secondary !py-1.5 !px-3 !text-xs text-rose-600">
-                  <CameraOff className="h-3.5 w-3.5" /> Stop Camera
+                  <CameraOff className="h-4 w-4" /> Stop Camera
                 </button>
               ) : (
                 <button onClick={startCamera} className="btn-primary !py-1.5 !px-3 !text-xs">
-                  <Camera className="h-3.5 w-3.5" /> Open Camera
+                  <Camera className="h-4 w-4" /> Open Camera
                 </button>
               )}
             </div>
             {cameraActive && (
               <div className="overflow-hidden rounded-2xl border-2 border-emerald-500 bg-black">
-                <video ref={videoRef} playsInline muted className="w-full h-64 object-cover" />
+                <video ref={videoRef} playsInline muted className="w-full h-60 object-cover" />
               </div>
             )}
             {cameraError && (
@@ -391,7 +425,7 @@ export function TourPortalPage() {
               rows={3}
               value={qrInput}
               onChange={(e) => setQrInput(e.target.value)}
-              placeholder="Paste TFY1.EP-... token or scanned Google Lens URL"
+              placeholder="Scan with camera or paste TFY1.EP-... / Google Lens URL"
               className="input-field font-mono text-xs"
             />
             <div className="grid grid-cols-2 gap-2">
@@ -404,7 +438,7 @@ export function TourPortalPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-6 card-surface p-6 flex flex-col justify-center">
+          <div className="card-surface p-6 flex flex-col justify-center">
             {scanResult ? (
               <div
                 className={`rounded-2xl border p-6 ${
@@ -426,18 +460,14 @@ export function TourPortalPage() {
               </div>
             ) : (
               <div className="text-center text-slate-400 py-10">
-                <Wallet className="mx-auto h-12 w-12 mb-3 opacity-40 text-emerald-500" />
-                <p className="font-semibold text-sm text-navy-900 dark:text-slate-200">
-                  Instant Payout to Your Tour Wallet
-                </p>
-                <p className="mt-1 text-xs">
-                  Scan a client’s tour QR pass and click <strong>Confirm & Credit Wallet</strong> to receive their booking payment.
-                </p>
+                <ScanLine className="mx-auto h-12 w-12 mb-3 opacity-40 text-emerald-500" />
+                <p className="font-semibold text-sm text-navy-900 dark:text-slate-200">Ready to Scan Client Tour Pass</p>
+                <p className="mt-1 text-xs">Confirming a client’s QR pass instantly credits their booking payment to your Tour Wallet.</p>
               </div>
             )}
           </div>
         </div>
       )}
-    </div>
+    </PartnerShell>
   );
 }
