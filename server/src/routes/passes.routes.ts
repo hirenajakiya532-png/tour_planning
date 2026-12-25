@@ -47,13 +47,15 @@ passesRouter.get('/public-verify', async (req, res, next) => {
         qr_payload: string;
         address: string | null;
         city: string | null;
+        contact_phone: string | null;
+        contact_email: string | null;
         check_in_time: string | null;
         check_out_time: string | null;
       }>(
         `SELECT sp.pass_code, sp.holder_name, sp.hotel_name, sp.room_type,
                 sp.check_in_date, sp.check_out_date, sp.stay_status,
                 sp.checked_in_at, sp.checked_out_at, sp.qr_payload,
-                h.address, h.city, h.check_in_time, h.check_out_time
+                h.address, h.city, h.contact_phone, h.contact_email, h.check_in_time, h.check_out_time
          FROM stay_passes sp
          LEFT JOIN hotel_bookings hb ON hb.id = sp.hotel_booking_id
          LEFT JOIN hotels h ON h.id = hb.hotel_id
@@ -77,6 +79,8 @@ passesRouter.get('/public-verify', async (req, res, next) => {
           roomType: s.room_type,
           address: s.address || s.hotel_name,
           city: s.city || '',
+          contactPhone: s.contact_phone || null,
+          contactEmail: s.contact_email || null,
           checkInDate: s.check_in_date,
           checkOutDate: s.check_out_date,
           checkInTime: s.check_in_time || '14:00',

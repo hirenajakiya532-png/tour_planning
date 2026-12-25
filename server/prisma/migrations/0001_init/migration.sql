@@ -124,6 +124,8 @@ CREATE TABLE IF NOT EXISTS hotels (
   photos JSONB NOT NULL DEFAULT '[]'::jsonb,
   latitude NUMERIC(9,6) NOT NULL,
   longitude NUMERIC(9,6) NOT NULL,
+  contact_phone VARCHAR(30),
+  contact_email VARCHAR(255),
   check_in_time VARCHAR(10) NOT NULL DEFAULT '14:00',
   check_out_time VARCHAR(10) NOT NULL DEFAULT '11:00',
   is_active BOOLEAN NOT NULL DEFAULT TRUE,

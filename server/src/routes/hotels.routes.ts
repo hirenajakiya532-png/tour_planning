@@ -83,6 +83,8 @@ const createPartnerHotelSchema = z.object({
   checkInTime: z.string().regex(/^\d{2}:\d{2}$/).default('14:00'),
   checkOutTime: z.string().regex(/^\d{2}:\d{2}$/).default('11:00'),
   photoUrl: z.string().url().optional(),
+  contactPhone: z.string().trim().min(7).max(30).optional(),
+  contactEmail: z.string().trim().email().max(255).optional(),
   amenities: z.array(z.string().trim().min(1).max(40)).max(12).optional().default(['Free Wi-Fi', '24h Reception']),
   roomType: z.string().trim().min(2).max(100),
   roomDescription: z.string().trim().min(5).max(400).optional(),
@@ -169,8 +171,8 @@ hotelsRouter.post(
       const created = await withTransaction(async (tx) => {
         await tx.query(
           `INSERT INTO hotels
-           (id, destination_id, owner_id, slug, name, city, address, description, star_rating, rating, review_count, min_price_paise, amenities, photos, latitude, longitude, check_in_time, check_out_time, is_active, data_source)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,4.5,0,$10,$11::jsonb,$12::jsonb,$13,$14,$15,$16,TRUE,'PARTNER_LISTING')`,
+           (id, destination_id, owner_id, slug, name, city, address, description, star_rating, rating, review_count, min_price_paise, amenities, photos, latitude, longitude, contact_phone, contact_email, check_in_time, check_out_time, is_active, data_source)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,4.5,0,$10,$11::jsonb,$12::jsonb,$13,$14,$15,$16,$17,$18,TRUE,'PARTNER_LISTING')`,
           [
             hotelId,
             dest.id,
@@ -186,6 +188,8 @@ hotelsRouter.post(
             JSON.stringify([photo]),
             dest.latitude,
             dest.longitude,
+            b.contactPhone || req.user!.phone || null,
+            b.contactEmail || req.user!.email || null,
             b.checkInTime,
             b.checkOutTime,
           ]

@@ -51,6 +51,15 @@ const registerSchema = z.object({
     .regex(/^\d{10}$/, 'Mobile number must be exactly 10 digits'),
   password: passwordPolicy,
   accountType: z.enum(['CUSTOMER', 'HOTEL_ADMIN']).optional().default('CUSTOMER'),
+  // Optional hostel/hotel profile created immediately during HOTEL_ADMIN registration
+  hotelName: z.string().trim().min(2).max(160).optional(),
+  hotelCity: z.string().trim().min(2).max(100).optional(),
+  hotelAddress: z.string().trim().min(5).max(300).optional(),
+  hotelContactPhone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, 'Hotel contact number must be exactly 10 digits')
+    .optional(),
 });
 
 const loginSchema = z.object({
@@ -96,8 +105,13 @@ async function createSession(userId: string, ip: string, ua: string) {
 
 authRouter.post('/register', authLimiter, validateBody(registerSchema), async (req, res, next) => {
   try {
-    const { fullName, email, phone, password, accountType } = req.body;
+    const { fullName, email, phone, password, accountType, hotelName, hotelCity, hotelAddress, hotelContactPhone } =
+      req.body;
     const meta = reqMeta(req);
+
+    if (accountType === 'HOTEL_ADMIN' && (!hotelName || !hotelCity || !hotelAddress)) {
+      throw new BadRequestError('Please enter Hostel/Hotel name, city, and full location address.');
+    }
 
     const existing = await db.query('SELECT id FROM users WHERE email = $1', [email]);
     if (existing.rowCount > 0) {
@@ -130,6 +144,62 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
          VALUES ($1,$2,'SECURITY','Welcome to TOURIFY','Your account is ready. Enter the 6-digit OTP sent to your email to verify your account.','{}')`,
         [crypto.randomUUID(), userId]
       );
+
+      // Automatically create live Hotel/Hostel profile during owner signup
+      if (assignedRole === 'HOTEL_ADMIN' && hotelName && hotelCity && hotelAddress) {
+        const destRes = await tx.query<{ id: string; latitude: number; longitude: number }>(
+          'SELECT id, latitude, longitude FROM destinations WHERE city ILIKE $1 OR name ILIKE $1 LIMIT 1',
+          [`%${hotelCity}%`]
+        );
+        const fallbackDest =
+          destRes.rowCount > 0
+            ? destRes.rows[0]
+            : (await tx.query<{ id: string; latitude: number; longitude: number }>('SELECT id, latitude, longitude FROM destinations LIMIT 1')).rows[0];
+
+        if (fallbackDest) {
+          const hotelId = crypto.randomUUID();
+          const slug = `${hotelName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${hotelId.slice(0, 6)}`;
+          const defaultPricePaise = 150000; // ₹1,500/night default (editable in Hotel Portal)
+          const contactPhone = hotelContactPhone || phone;
+          const photo = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80';
+
+          await tx.query(
+            `INSERT INTO hotels
+             (id, destination_id, owner_id, slug, name, city, address, description, star_rating, rating, review_count, min_price_paise, amenities, photos, latitude, longitude, contact_phone, contact_email, check_in_time, check_out_time, is_active, data_source)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,4,4.5,0,$9,$10::jsonb,$11::jsonb,$12,$13,$14,$15,'14:00','11:00',TRUE,'PARTNER_LISTING')`,
+            [
+              hotelId,
+              fallbackDest.id,
+              userId,
+              slug,
+              hotelName,
+              hotelCity,
+              hotelAddress,
+              `${hotelName} located in ${hotelCity}. Contact ${contactPhone} or ${email} for assistance.`,
+              defaultPricePaise,
+              JSON.stringify(['Free Wi-Fi', '24h Reception']),
+              JSON.stringify([photo]),
+              fallbackDest.latitude,
+              fallbackDest.longitude,
+              contactPhone,
+              email,
+            ]
+          );
+
+          await tx.query(
+            `INSERT INTO hotel_rooms (id, hotel_id, room_type, description, price_paise, max_guests, total_inventory, amenities, photo_url, is_active)
+             VALUES ($1,$2,'Standard Room / Dorm',$3,$4,2,5,$5::jsonb,$6,TRUE)`,
+            [
+              crypto.randomUUID(),
+              hotelId,
+              `Standard accommodation at ${hotelName}.`,
+              defaultPricePaise,
+              JSON.stringify(['Free Wi-Fi', '24h Reception']),
+              photo,
+            ]
+          );
+        }
+      }
     });
 
     await sendEmail(

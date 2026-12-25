@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Star, MapPin, BedDouble, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { Search, Star, MapPin, BedDouble, ShieldCheck, ArrowLeft, Phone, Mail, Clock } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { addDaysIso, formatInrFromPaise, generateIdempotencyKey } from '../lib/utils';
@@ -19,6 +19,10 @@ interface Hotel {
   min_price_paise: number;
   amenities: string[];
   photos: string[];
+  contact_phone?: string | null;
+  contact_email?: string | null;
+  check_in_time?: string | null;
+  check_out_time?: string | null;
 }
 
 interface Room {
@@ -108,6 +112,43 @@ export function HotelsPage() {
               </div>
             </div>
             <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">{hotel.description}</p>
+            <div className="mt-5 grid gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-xs sm:grid-cols-3 dark:border-navy-800 dark:bg-navy-950/70">
+              <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                <Phone className="h-4 w-4 text-emerald-500 shrink-0" />
+                <div>
+                  <div className="text-[10px] font-bold uppercase text-slate-400">Contact Phone</div>
+                  {hotel.contact_phone ? (
+                    <a href={`tel:${hotel.contact_phone}`} className="font-mono font-bold text-sky-600 hover:underline">
+                      {hotel.contact_phone}
+                    </a>
+                  ) : (
+                    <span className="text-slate-400">Available after booking</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                <Mail className="h-4 w-4 text-sky-500 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold uppercase text-slate-400">Contact Email</div>
+                  {hotel.contact_email ? (
+                    <a href={`mailto:${hotel.contact_email}`} className="font-semibold text-sky-600 hover:underline truncate block">
+                      {hotel.contact_email}
+                    </a>
+                  ) : (
+                    <span className="text-slate-400">Available after booking</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                <Clock className="h-4 w-4 text-orange-500 shrink-0" />
+                <div>
+                  <div className="text-[10px] font-bold uppercase text-slate-400">Check-In / Out</div>
+                  <span className="font-bold">
+                    {hotel.check_in_time || '14:00'} / {hotel.check_out_time || '11:00'}
+                  </span>
+                </div>
+              </div>
+            </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {hotel.amenities.map((a) => (
                 <span key={a} className="rounded-full border border-slate-200 px-3 py-1 text-xs font-medium dark:border-navy-700">

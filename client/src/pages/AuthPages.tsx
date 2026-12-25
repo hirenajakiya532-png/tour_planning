@@ -139,6 +139,10 @@ export function RegisterPage() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [accountType, setAccountType] = useState<'CUSTOMER' | 'HOTEL_ADMIN'>('CUSTOMER');
+  const [hotelName, setHotelName] = useState('');
+  const [hotelCity, setHotelCity] = useState('');
+  const [hotelAddress, setHotelAddress] = useState('');
+  const [hotelContactPhone, setHotelContactPhone] = useState('');
   const [error, setError] = useState('');
   const [otpStep, setOtpStep] = useState(false);
   const [otp, setOtp] = useState('');
@@ -181,6 +185,16 @@ export function RegisterPage() {
       setError('Password must be 8+ characters with an uppercase letter, lowercase letter, number, and symbol.');
       return;
     }
+    if (accountType === 'HOTEL_ADMIN') {
+      if (hotelName.trim().length < 2 || hotelCity.trim().length < 2 || hotelAddress.trim().length < 5) {
+        setError('Please enter your Hostel/Hotel Name, City, and full Location Address.');
+        return;
+      }
+      if (hotelContactPhone && !PHONE_REGEX.test(hotelContactPhone)) {
+        setError('Hostel contact number must be exactly 10 digits.');
+        return;
+      }
+    }
     setBusy(true);
     try {
       await api.post('/auth/register', {
@@ -189,6 +203,14 @@ export function RegisterPage() {
         phone,
         password,
         accountType,
+        ...(accountType === 'HOTEL_ADMIN'
+          ? {
+              hotelName: hotelName.trim(),
+              hotelCity: hotelCity.trim(),
+              hotelAddress: hotelAddress.trim(),
+              hotelContactPhone: hotelContactPhone || phone,
+            }
+          : {}),
       });
       await refreshUser();
       setOtpStep(true);
@@ -361,6 +383,57 @@ export function RegisterPage() {
                 <p className="mt-1 text-[11px] text-amber-600">{10 - phone.length} more digit(s) required</p>
               )}
             </div>
+            {accountType === 'HOTEL_ADMIN' && (
+              <div className="space-y-3 rounded-2xl border border-orange-200 bg-orange-50/60 p-4 dark:border-orange-900/50 dark:bg-orange-950/20">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-orange-700 dark:text-orange-300">
+                  Hotel / Hostel Details (Shown to Guests)
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Hostel / Hotel Name</label>
+                  <input
+                    required
+                    value={hotelName}
+                    onChange={(e) => setHotelName(e.target.value)}
+                    className="input-field mt-1 text-sm"
+                    placeholder="e.g. Sunrise Backpacker Hostel"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">City</label>
+                    <input
+                      required
+                      value={hotelCity}
+                      onChange={(e) => setHotelCity(e.target.value)}
+                      className="input-field mt-1 text-sm"
+                      placeholder="e.g. Goa"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Reception Phone</label>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={hotelContactPhone}
+                      onChange={(e) => setHotelContactPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      className="input-field mt-1 font-mono text-sm"
+                      placeholder="Same as mobile"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Full Location / Address</label>
+                  <input
+                    required
+                    value={hotelAddress}
+                    onChange={(e) => setHotelAddress(e.target.value)}
+                    className="input-field mt-1 text-sm"
+                    placeholder="Street, area, landmark, pincode"
+                  />
+                </div>
+              </div>
+            )}
             <div>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Password</label>
               <PasswordInput

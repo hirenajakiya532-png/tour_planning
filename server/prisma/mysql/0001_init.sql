@@ -152,6 +152,8 @@ CREATE TABLE IF NOT EXISTS hotels (
   photos JSON NOT NULL,
   latitude DECIMAL(9,6) NOT NULL,
   longitude DECIMAL(9,6) NOT NULL,
+  contact_phone VARCHAR(30) NULL,
+  contact_email VARCHAR(255) NULL,
   check_in_time VARCHAR(10) NOT NULL DEFAULT '14:00',
   check_out_time VARCHAR(10) NOT NULL DEFAULT '11:00',
   is_active TINYINT(1) NOT NULL DEFAULT 1,

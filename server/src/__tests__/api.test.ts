@@ -402,7 +402,7 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
   });
 
   it('Hotel Owner portal: create hostel profile, guest books QR Stay Pass, owner confirms check-in', async () => {
-    // 1. Register Hotel/Hostel owner
+    // 1. Register Hotel/Hostel owner (with hostel name, location & contact details)
     const owner = new TestClient(baseUrl);
     await owner.ensureCsrf();
     const oReg = await owner.request<{ user: { role: string } }>('POST', '/api/auth/register', {
@@ -411,9 +411,17 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
       phone: '9898989898',
       password: 'OwnerPassword#1',
       accountType: 'HOTEL_ADMIN',
+      hotelName: 'Sunrise Signup Hostel',
+      hotelCity: 'Panaji',
+      hotelAddress: '99 Beach Road, Panaji, Goa',
+      hotelContactPhone: '9811122233',
     });
     assert.equal(oReg.status, 201);
     assert.equal(oReg.data.user.role, 'HOTEL_ADMIN');
+
+    // Verify auto-created hostel exposes contact details to clients
+    const publicList = await owner.request<{ hotels: Array<{ name: string; contact_phone: string; contact_email: string }> }>('GET', '/api/hotels?q=Sunrise');
+    assert.ok(publicList.data.hotels.some((h) => h.name === 'Sunrise Signup Hostel' && h.contact_phone === '9811122233' && h.contact_email === 'owner.portal@example.com'));
 
     // 2. Owner adds their hostel profile + room
     const created = await owner.request<{ hotel: { id: string }; room: { id: string } }>(

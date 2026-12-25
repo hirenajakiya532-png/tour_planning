@@ -62,6 +62,25 @@ export async function runMigrations(): Promise<void> {
     }
 
     await applyMysqlTriggers();
+
+    // Ensure partner contact columns exist on pre-existing MySQL databases
+    const colCheck = await db.query<{ cnt: string }>(
+      `SELECT COUNT(*) AS cnt FROM information_schema.columns
+       WHERE table_schema = DATABASE() AND table_name = 'hotels' AND column_name = 'contact_phone'`
+    );
+    if (Number(colCheck.rows[0]?.cnt || 0) === 0) {
+      await db.query(`ALTER TABLE hotels ADD COLUMN contact_phone VARCHAR(30) NULL`);
+    }
+    const colCheck2 = await db.query<{ cnt: string }>(
+      `SELECT COUNT(*) AS cnt FROM information_schema.columns
+       WHERE table_schema = DATABASE() AND table_name = 'hotels' AND column_name = 'contact_email'`
+    );
+    if (Number(colCheck2.rows[0]?.cnt || 0) === 0) {
+      await db.query(`ALTER TABLE hotels ADD COLUMN contact_email VARCHAR(255) NULL`);
+    }
+    await db.query(
+      `UPDATE hotels SET contact_phone = '9876500002', contact_email = 'hotel@tourify.demo' WHERE contact_phone IS NULL`
+    );
     return;
   }
 

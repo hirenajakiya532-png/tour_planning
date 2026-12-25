@@ -12,6 +12,8 @@ import {
   User as UserIcon,
   ShieldCheck,
   Compass,
+  Phone,
+  Mail,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatDate, statusBadgeClass } from '../lib/utils';
@@ -30,6 +32,8 @@ interface VerifyResponse {
     roomType?: string;
     address?: string;
     city?: string;
+    contactPhone?: string | null;
+    contactEmail?: string | null;
     location?: string;
     checkInDate?: string;
     checkOutDate?: string;
@@ -182,6 +186,24 @@ export function PassVerifyPage() {
                       Check-in <strong>{pass.checkInTime}</strong> · Check-out <strong>{pass.checkOutTime}</strong>
                     </span>
                   </div>
+                  {pass.contactPhone && (
+                    <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                      <Phone className="h-4 w-4 text-emerald-500 shrink-0" />
+                      <span className="text-xs text-slate-500 w-20">Phone</span>
+                      <a href={`tel:${pass.contactPhone}`} className="font-mono font-bold text-sky-600 hover:underline">
+                        {pass.contactPhone}
+                      </a>
+                    </div>
+                  )}
+                  {pass.contactEmail && (
+                    <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
+                      <Mail className="h-4 w-4 text-sky-500 shrink-0" />
+                      <span className="text-xs text-slate-500 w-20">Email</span>
+                      <a href={`mailto:${pass.contactEmail}`} className="font-semibold text-sky-600 hover:underline truncate">
+                        {pass.contactEmail}
+                      </a>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
