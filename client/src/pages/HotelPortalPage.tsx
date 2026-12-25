@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -7,14 +7,11 @@ import {
   Plus,
   ScanLine,
   Camera,
-  CameraOff,
   CheckCircle2,
-  XCircle,
   ShieldAlert,
   BedDouble,
   Calendar,
   Utensils,
-  Wallet,
   Trash2,
   ImagePlus,
   Phone,
@@ -27,12 +24,9 @@ import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDate, formatInrFromPaise, statusBadgeClass } from '../lib/utils';
 import { PartnerShell } from '../components/layout/PartnerShell';
+import { QrScannerPanel } from '../components/pass/QrScannerPanel';
 
 type Tab = 'overview' | 'properties' | 'requests' | 'scanner' | 'notify';
-
-interface BarcodeDetectorLike {
-  detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
-}
 
 interface PartnerHotel {
   id: string;
@@ -73,13 +67,7 @@ export function HotelPortalPage() {
   // QR Scanner State
   const [qrInput, setQrInput] = useState('');
   const [scanMode, setScanMode] = useState<'CHECK_IN' | 'CHECK_OUT'>('CHECK_IN');
-  const [notes, setNotes] = useState('');
-  const [scanResult, setScanResult] = useState<Record<string, unknown> | null>(null);
-  const [cameraActive, setCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState('');
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const timerRef = useRef<number | null>(null);
+  const [autoCam, setAutoCam] = useState(false);
 
   // Guest Notification State
   const [notifyHotelId, setNotifyHotelId] = useState('');
@@ -184,78 +172,6 @@ export function HotelPortalPage() {
     onError: (e) => notify(e instanceof ApiError ? e.message : 'Failed to notify guests', 'warning'),
   });
 
-  const scanQr = useMutation({
-    mutationFn: (action: 'VERIFY' | 'CHECK_IN' | 'CHECK_OUT') =>
-      api.post<Record<string, unknown>>('/checkin/scan', {
-        qrPayload: qrInput,
-        action,
-        notes: notes || undefined,
-      }),
-    onSuccess: (res) => {
-      setScanResult(res);
-      qc.invalidateQueries({ queryKey: ['partner-hotels'] });
-      qc.invalidateQueries({ queryKey: ['wallet'] });
-      notify(String(res.message), res.valid ? 'success' : 'warning');
-    },
-    onError: (e) => notify(e instanceof ApiError ? e.message : 'QR verification failed', 'warning'),
-  });
-
-  const stopCamera = () => {
-    if (timerRef.current) {
-      window.clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    setCameraActive(false);
-  };
-
-  const startCamera = async () => {
-    setCameraError('');
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraError('Camera not available on this device. Paste the QR token or URL below.');
-        return;
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      streamRef.current = stream;
-      setCameraActive(true);
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
-        }
-      }, 50);
-
-      const BD = (window as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => BarcodeDetectorLike })
-        .BarcodeDetector;
-      if (!BD) {
-        setCameraError('Live auto-detect requires Chrome, Edge, or Android. You can paste the scanned link below.');
-        return;
-      }
-      const detector = new BD({ formats: ['qr_code'] });
-      timerRef.current = window.setInterval(async () => {
-        if (!videoRef.current || videoRef.current.readyState < 2) return;
-        try {
-          const codes = await detector.detect(videoRef.current);
-          if (codes.length > 0 && codes[0].rawValue) {
-            setQrInput(codes[0].rawValue);
-            notify(`QR scanned! Ready for ${scanMode === 'CHECK_IN' ? 'Check-In' : 'Check-Out'}.`, 'success');
-            stopCamera();
-          }
-        } catch {
-          // ignore frame errors
-        }
-      }, 500);
-    } catch {
-      setCameraError('Camera permission denied. Allow camera access or paste the QR token below.');
-    }
-  };
-
-  useEffect(() => () => stopCamera(), []);
-
   if (!user || !canManage) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">
@@ -281,10 +197,10 @@ export function HotelPortalPage() {
   const checkedInCount = bookings.filter((b) => b.stay_status === 'CHECKED_IN').length;
   const reservedCount = bookings.filter((b) => b.stay_status === 'RESERVED').length;
 
-  const openScanner = (mode: 'CHECK_IN' | 'CHECK_OUT', payload = '') => {
+  const openScanner = (mode: 'CHECK_IN' | 'CHECK_OUT', payload = '', launchCam = false) => {
     setScanMode(mode);
-    if (payload) setQrInput(payload);
-    setScanResult(null);
+    setQrInput(payload);
+    setAutoCam(launchCam);
     setTab('scanner');
   };
 
@@ -298,7 +214,7 @@ export function HotelPortalPage() {
       walletBalancePaise={walletBalancePaise}
       activeTab={tab}
       onSelectTab={(k) => {
-        if (k !== 'scanner') stopCamera();
+        setAutoCam(false);
         setTab(k as Tab);
       }}
       kpis={[
@@ -320,10 +236,7 @@ export function HotelPortalPage() {
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <button
-              onClick={() => {
-                openScanner('CHECK_IN');
-                setTimeout(() => startCamera(), 120);
-              }}
+              onClick={() => openScanner('CHECK_IN', '', true)}
               className="card-surface p-5 text-left flex items-center gap-4 hover:border-emerald-400 group"
             >
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500 text-white shrink-0 group-hover:scale-105 transition-transform">
@@ -336,10 +249,7 @@ export function HotelPortalPage() {
             </button>
 
             <button
-              onClick={() => {
-                openScanner('CHECK_OUT');
-                setTimeout(() => startCamera(), 120);
-              }}
+              onClick={() => openScanner('CHECK_OUT', '', true)}
               className="card-surface p-5 text-left flex items-center gap-4 hover:border-orange-400 group"
             >
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500 text-white shrink-0 group-hover:scale-105 transition-transform">
@@ -607,110 +517,17 @@ export function HotelPortalPage() {
 
       {/* SCAN QR (IN / OUT) TAB */}
       {tab === 'scanner' && (
-        <div className="grid gap-6 xl:grid-cols-2">
-          <div className="card-surface p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white flex items-center gap-2">
-                <Camera className="h-5 w-5 text-sky-500" /> Guest QR Camera
-              </h2>
-              {cameraActive ? (
-                <button onClick={stopCamera} className="btn-secondary !py-1.5 !px-3 !text-xs text-rose-600">
-                  <CameraOff className="h-4 w-4" /> Stop Camera
-                </button>
-              ) : (
-                <button onClick={startCamera} className="btn-primary !py-1.5 !px-3 !text-xs">
-                  <Camera className="h-4 w-4" /> Open Camera
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setScanMode('CHECK_IN')}
-                className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                  scanMode === 'CHECK_IN'
-                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                    : 'border-slate-200 text-slate-500 dark:border-navy-700'
-                }`}
-              >
-                Check-In (Credit Wallet)
-              </button>
-              <button
-                type="button"
-                onClick={() => setScanMode('CHECK_OUT')}
-                className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                  scanMode === 'CHECK_OUT'
-                    ? 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300'
-                    : 'border-slate-200 text-slate-500 dark:border-navy-700'
-                }`}
-              >
-                Check-Out (Complete Stay)
-              </button>
-            </div>
-
-            {cameraActive && (
-              <div className="overflow-hidden rounded-2xl border-2 border-sky-500 bg-black">
-                <video ref={videoRef} playsInline muted className="w-full h-60 object-cover" />
-              </div>
-            )}
-            {cameraError && (
-              <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                {cameraError}
-              </div>
-            )}
-
-            <textarea
-              rows={3}
-              value={qrInput}
-              onChange={(e) => setQrInput(e.target.value)}
-              placeholder="Scan with camera or paste TFY1.SP-... / Google Lens URL"
-              className="input-field font-mono text-xs"
-            />
-            <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional reception note" className="input-field text-xs" />
-            <div className="grid grid-cols-3 gap-2">
-              <button onClick={() => scanQr.mutate('VERIFY')} disabled={!qrInput.trim() || scanQr.isPending} className="btn-secondary !text-xs">
-                Verify
-              </button>
-              <button onClick={() => scanQr.mutate(scanMode)} disabled={!qrInput.trim() || scanQr.isPending} className="btn-accent !text-xs col-span-2">
-                {scanMode === 'CHECK_IN' ? 'Confirm Check-In & Credit Wallet' : 'Confirm Check-Out'}
-              </button>
-            </div>
-          </div>
-
-          <div className="card-surface p-6 flex flex-col justify-center">
-            {scanResult ? (
-              <div
-                className={`rounded-2xl border p-6 ${
-                  scanResult.valid
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100'
-                    : 'border-rose-300 bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-100'
-                }`}
-              >
-                <div className="flex items-center gap-2 font-display text-xl font-extrabold">
-                  {scanResult.valid ? <CheckCircle2 className="h-7 w-7 text-emerald-600" /> : <XCircle className="h-7 w-7 text-rose-600" />}
-                  {scanResult.valid ? 'QR Confirmed!' : String(scanResult.result)}
-                </div>
-                <p className="mt-2 text-sm">{String(scanResult.message)}</p>
-                {Number(scanResult.ownerPayoutPaise || 0) > 0 && (
-                  <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/80 p-3 text-sm font-bold text-emerald-700">
-                    <Wallet className="h-5 w-5" /> +{formatInrFromPaise(scanResult.ownerPayoutPaise as number)} credited to your Hostel Wallet!
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="text-center text-slate-400 py-10">
-                <ScanLine className="mx-auto h-12 w-12 mb-3 opacity-40 text-sky-500" />
-                <p className="font-semibold text-sm text-navy-900 dark:text-slate-200">
-                  Ready to Scan Guest QR Code
-                </p>
-                <p className="mt-1 text-xs">
-                  Choose Check-In or Check-Out mode, open the camera, and verify the guest’s Stay Pass.
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
+        <QrScannerPanel
+          allowCheckOut
+          defaultMode={scanMode}
+          initialPayload={qrInput}
+          autoStartCamera={autoCam}
+          walletLabel="Hostel Wallet"
+          onSuccess={() => {
+            qc.invalidateQueries({ queryKey: ['partner-hotels'] });
+            qc.invalidateQueries({ queryKey: ['wallet'] });
+          }}
+        />
       )}
 
       {/* NOTIFY GUESTS TAB */}

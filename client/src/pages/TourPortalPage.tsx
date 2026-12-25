@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,13 +10,10 @@ import {
   Phone,
   Mail,
   CheckCircle2,
-  XCircle,
   ShieldAlert,
   Bus,
-  Wallet,
   ScanLine,
   Camera,
-  CameraOff,
   Ticket,
   Bell,
   Send,
@@ -26,12 +23,9 @@ import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDate, formatInrFromPaise, statusBadgeClass } from '../lib/utils';
 import { PartnerShell } from '../components/layout/PartnerShell';
+import { QrScannerPanel } from '../components/pass/QrScannerPanel';
 
 type Tab = 'overview' | 'tours' | 'requests' | 'scanner' | 'notify';
-
-interface BarcodeDetectorLike {
-  detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
-}
 
 export function TourPortalPage() {
   const { user, notify } = useAuth();
@@ -58,12 +52,7 @@ export function TourPortalPage() {
 
   // QR Scanner State
   const [qrInput, setQrInput] = useState('');
-  const [scanResult, setScanResult] = useState<Record<string, unknown> | null>(null);
-  const [cameraActive, setCameraActive] = useState(false);
-  const [cameraError, setCameraError] = useState('');
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const timerRef = useRef<number | null>(null);
+  const [autoCam, setAutoCam] = useState(false);
 
   const canManage = Boolean(user && ['TOUR_OPERATOR', 'SUPER_ADMIN'].includes(user.role));
 
@@ -123,78 +112,6 @@ export function TourPortalPage() {
     onError: (e) => notify(e instanceof ApiError ? e.message : 'Failed to notify clients', 'warning'),
   });
 
-  const scanQr = useMutation({
-    mutationFn: (action: 'VERIFY' | 'CHECK_IN') =>
-      api.post<Record<string, unknown>>('/checkin/scan', {
-        qrPayload: qrInput,
-        action,
-        notes: 'Verified by Tour Operator',
-      }),
-    onSuccess: (res) => {
-      setScanResult(res);
-      qc.invalidateQueries({ queryKey: ['operator-portal'] });
-      qc.invalidateQueries({ queryKey: ['wallet'] });
-      notify(String(res.message), res.valid ? 'success' : 'warning');
-    },
-    onError: (e) => notify(e instanceof ApiError ? e.message : 'QR verification failed', 'warning'),
-  });
-
-  const stopCamera = () => {
-    if (timerRef.current) {
-      window.clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    setCameraActive(false);
-  };
-
-  const startCamera = async () => {
-    setCameraError('');
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraError('Camera not available on this device. Paste the QR code below.');
-        return;
-      }
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      streamRef.current = stream;
-      setCameraActive(true);
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
-        }
-      }, 50);
-
-      const BD = (window as unknown as { BarcodeDetector?: new (opts: { formats: string[] }) => BarcodeDetectorLike })
-        .BarcodeDetector;
-      if (!BD) {
-        setCameraError('Live auto-detect requires Chrome, Edge, or Android. Paste the scanned link below.');
-        return;
-      }
-      const detector = new BD({ formats: ['qr_code'] });
-      timerRef.current = window.setInterval(async () => {
-        if (!videoRef.current || videoRef.current.readyState < 2) return;
-        try {
-          const codes = await detector.detect(videoRef.current);
-          if (codes.length > 0 && codes[0].rawValue) {
-            setQrInput(codes[0].rawValue);
-            notify('Client QR scanned! Click Confirm & Credit Wallet.', 'success');
-            stopCamera();
-          }
-        } catch {
-          // ignore frame read errors
-        }
-      }, 500);
-    } catch {
-      setCameraError('Camera permission denied. Allow camera access or paste the QR token below.');
-    }
-  };
-
-  useEffect(() => () => stopCamera(), []);
-
   if (!user || !canManage) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">
@@ -229,7 +146,7 @@ export function TourPortalPage() {
       walletBalancePaise={walletBalancePaise}
       activeTab={tab}
       onSelectTab={(k) => {
-        if (k !== 'scanner') stopCamera();
+        setAutoCam(false);
         setTab(k as Tab);
       }}
       kpis={[
@@ -252,8 +169,9 @@ export function TourPortalPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <button
               onClick={() => {
+                setQrInput('');
+                setAutoCam(true);
                 setTab('scanner');
-                setTimeout(() => startCamera(), 120);
               }}
               className="card-surface p-5 text-left flex items-center gap-4 hover:border-emerald-400 group"
             >
@@ -423,7 +341,7 @@ export function TourPortalPage() {
                   <button
                     onClick={() => {
                       setQrInput(String(r.qr_payload));
-                      setScanResult(null);
+                      setAutoCam(false);
                       setTab('scanner');
                     }}
                     className="btn-accent !py-2 !px-4 !text-xs"
@@ -442,78 +360,17 @@ export function TourPortalPage() {
 
       {/* SCAN CLIENT QR TAB */}
       {tab === 'scanner' && (
-        <div className="grid gap-6 xl:grid-cols-2">
-          <div className="card-surface p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white flex items-center gap-2">
-                <Camera className="h-5 w-5 text-sky-500" /> Scan Client Tour QR
-              </h2>
-              {cameraActive ? (
-                <button onClick={stopCamera} className="btn-secondary !py-1.5 !px-3 !text-xs text-rose-600">
-                  <CameraOff className="h-4 w-4" /> Stop Camera
-                </button>
-              ) : (
-                <button onClick={startCamera} className="btn-primary !py-1.5 !px-3 !text-xs">
-                  <Camera className="h-4 w-4" /> Open Camera
-                </button>
-              )}
-            </div>
-            {cameraActive && (
-              <div className="overflow-hidden rounded-2xl border-2 border-emerald-500 bg-black">
-                <video ref={videoRef} playsInline muted className="w-full h-60 object-cover" />
-              </div>
-            )}
-            {cameraError && (
-              <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                {cameraError}
-              </div>
-            )}
-            <textarea
-              rows={3}
-              value={qrInput}
-              onChange={(e) => setQrInput(e.target.value)}
-              placeholder="Scan with camera or paste TFY1.EP-... / Google Lens URL"
-              className="input-field font-mono text-xs"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={() => scanQr.mutate('VERIFY')} disabled={!qrInput.trim() || scanQr.isPending} className="btn-secondary !text-xs">
-                Verify Only
-              </button>
-              <button onClick={() => scanQr.mutate('CHECK_IN')} disabled={!qrInput.trim() || scanQr.isPending} className="btn-accent !text-xs">
-                Confirm & Credit Wallet
-              </button>
-            </div>
-          </div>
-
-          <div className="card-surface p-6 flex flex-col justify-center">
-            {scanResult ? (
-              <div
-                className={`rounded-2xl border p-6 ${
-                  scanResult.valid
-                    ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100'
-                    : 'border-rose-300 bg-rose-50 text-rose-900 dark:bg-rose-950/60 dark:text-rose-100'
-                }`}
-              >
-                <div className="flex items-center gap-2 font-display text-xl font-extrabold">
-                  {scanResult.valid ? <CheckCircle2 className="h-7 w-7 text-emerald-600" /> : <XCircle className="h-7 w-7 text-rose-600" />}
-                  {scanResult.valid ? 'Tour QR Confirmed!' : String(scanResult.result)}
-                </div>
-                <p className="mt-2 text-sm">{String(scanResult.message)}</p>
-                {Number(scanResult.ownerPayoutPaise || 0) > 0 && (
-                  <div className="mt-3 flex items-center gap-2 rounded-xl bg-white/80 p-3 text-sm font-bold text-emerald-700">
-                    <Wallet className="h-5 w-5" /> +{formatInrFromPaise(scanResult.ownerPayoutPaise as number)} credited to your Tour Wallet!
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="text-center text-slate-400 py-10">
-                <ScanLine className="mx-auto h-12 w-12 mb-3 opacity-40 text-emerald-500" />
-                <p className="font-semibold text-sm text-navy-900 dark:text-slate-200">Ready to Scan Client Tour Pass</p>
-                <p className="mt-1 text-xs">Confirming a client’s QR pass instantly credits their booking payment to your Tour Wallet.</p>
-              </div>
-            )}
-          </div>
-        </div>
+        <QrScannerPanel
+          allowCheckOut={false}
+          defaultMode="CHECK_IN"
+          initialPayload={qrInput}
+          autoStartCamera={autoCam}
+          walletLabel="Tour Wallet"
+          onSuccess={() => {
+            qc.invalidateQueries({ queryKey: ['operator-portal'] });
+            qc.invalidateQueries({ queryKey: ['wallet'] });
+          }}
+        />
       )}
       {/* NOTIFY CLIENTS TAB */}
       {tab === 'notify' && (
