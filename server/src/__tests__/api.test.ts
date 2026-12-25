@@ -643,4 +643,84 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     assert.equal(notifyRes.status, 200);
     assert.equal(notifyRes.data.notifiedCount, 1);
   });
+
+  it('Client reviews work for Hotel, Food (Restaurant), and Tour with live rating recalculation', async () => {
+    const reviewer = new TestClient(baseUrl);
+    await reviewer.ensureCsrf();
+    const reg = await reviewer.request('POST', '/api/auth/register', {
+      fullName: 'Happy Reviewer',
+      email: 'reviewer.test@example.com',
+      phone: '9123456789',
+      password: 'ReviewPassword#1',
+    });
+    assert.equal(reg.status, 201);
+
+    const hotels = await reviewer.request<{ hotels: Array<{ id: string }> }>('GET', '/api/hotels');
+    const rests = await reviewer.request<{ restaurants: Array<{ id: string; slug: string }> }>('GET', '/api/restaurants');
+    const tours = await reviewer.request<{ tours: Array<{ id: string }> }>('GET', '/api/tours');
+    const hotelId = hotels.data.hotels[0].id;
+    const restId = rests.data.restaurants[0].id;
+    const restSlug = rests.data.restaurants[0].slug;
+    const tourId = tours.data.tours[0].id;
+
+    // 404 for unknown targetId
+    const bad = await reviewer.request('POST', '/api/reviews', {
+      targetType: 'HOTEL',
+      targetId: '00000000-0000-4000-8000-000000000099',
+      rating: 5,
+      title: 'Ghost Hotel',
+      comment: 'This hotel does not exist in database.',
+    });
+    assert.equal(bad.status, 404);
+
+    // Submit Hotel, Food (Restaurant), and Tour reviews
+    const hRev = await reviewer.request<{ review: { id: string }; stats: { reviewCount: number; averageRating: number } }>('POST', '/api/reviews', {
+      targetType: 'HOTEL',
+      targetId: hotelId,
+      rating: 5,
+      title: 'Spotless rooms',
+      comment: 'Loved the stay, clean beds, and warm reception staff.',
+    });
+    assert.equal(hRev.status, 201);
+    assert.ok(hRev.data.stats.reviewCount >= 1);
+
+    const fRev = await reviewer.request<{ review: { id: string } }>('POST', '/api/reviews', {
+      targetType: 'RESTAURANT',
+      targetId: restId,
+      rating: 4,
+      title: 'Fresh local food',
+      comment: 'Delicious seafood curry and quick table service.',
+    });
+    assert.equal(fRev.status, 201);
+
+    // Restaurant detail endpoint returns reviews
+    const restDetail = await reviewer.request<{ reviews: Array<{ id: string }> }>('GET', `/api/restaurants/${restSlug}`);
+    assert.ok(restDetail.data.reviews.some((r) => r.id === fRev.data.review.id));
+
+    const tRev = await reviewer.request<{ review: { id: string } }>('POST', '/api/reviews', {
+      targetType: 'TOUR',
+      targetId: tourId,
+      rating: 5,
+      title: 'Unforgettable tour',
+      comment: 'Well-organized itinerary, comfortable transport, and great guide.',
+    });
+    assert.equal(tRev.status, 201);
+
+    // GET /api/reviews?targetType=TOUR&targetId=...
+    const tList = await reviewer.request<{ reviews: Array<{ id: string }>; stats: { reviewCount: number } }>(
+      'GET',
+      `/api/reviews?targetType=TOUR&targetId=${tourId}`
+    );
+    assert.equal(tList.status, 200);
+    assert.ok(tList.data.reviews.some((r) => r.id === tRev.data.review.id));
+
+    // Delete own review recalculates stats
+    const del = await reviewer.request<{ ok: boolean; stats: { reviewCount: number } }>(
+      'DELETE',
+      `/api/reviews/${hRev.data.review.id}`
+    );
+    assert.equal(del.status, 200);
+    assert.equal(del.data.ok, true);
+    assert.equal(del.data.stats.reviewCount, hRev.data.stats.reviewCount - 1);
+  });
 });

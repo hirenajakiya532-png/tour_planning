@@ -5,6 +5,7 @@ import { Search, Star, MapPin, BedDouble, ShieldCheck, ArrowLeft, Phone, Mail, C
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { addDaysIso, formatInrFromPaise, generateIdempotencyKey } from '../lib/utils';
+import { ReviewsSection } from '../components/reviews/ReviewsSection';
 
 interface Hotel {
   id: string;
@@ -228,7 +229,7 @@ export function HotelsPage() {
           ))}
         </div>
 
-        {/* Hotel / Hostel In-House Food Menu */}
+        {/* Hotel In-House Food Menu */}
         {foodMenu.length > 0 && (
           <section className="mt-10 card-surface p-6">
             <h2 className="font-display text-xl font-bold text-navy-900 dark:text-white flex items-center gap-2 mb-4">
@@ -255,6 +256,13 @@ export function HotelsPage() {
             </div>
           </section>
         )}
+
+        <ReviewsSection
+          targetType="HOTEL"
+          targetId={hotel.id}
+          targetName={hotel.name}
+          invalidateKeys={[['hotel-detail', slug], ['hotels']]}
+        />
       </div>
     );
   }

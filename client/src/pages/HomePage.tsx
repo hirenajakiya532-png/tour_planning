@@ -417,7 +417,7 @@ export function HomePage() {
               </p>
               <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-navy-800">
                 <span className="font-semibold text-navy-900 dark:text-white">{rev.author_name}</span>
-                <span className="uppercase">{rev.target_type}</span>
+                <span className="uppercase">{rev.target_type === 'RESTAURANT' ? 'FOOD' : rev.target_type}</span>
               </div>
             </div>
           ))}

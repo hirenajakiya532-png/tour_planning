@@ -69,11 +69,20 @@ restaurantsRouter.get('/:slug', async (req, res, next) => {
     const rRes = await db.query<{ id: string }>('SELECT * FROM restaurants WHERE slug = $1', [req.params.slug]);
     if (rRes.rowCount === 0) throw new NotFoundError('Restaurant not found.');
     const restaurant = rRes.rows[0];
-    const menus = await db.query(
-      'SELECT * FROM restaurant_menus WHERE restaurant_id = $1 ORDER BY category ASC, item_name ASC',
-      [restaurant.id]
-    );
-    res.json({ restaurant, menu: menus.rows });
+    const [menus, reviews] = await Promise.all([
+      db.query(
+        'SELECT * FROM restaurant_menus WHERE restaurant_id = $1 ORDER BY category ASC, item_name ASC',
+        [restaurant.id]
+      ),
+      db.query(
+        `SELECT r.*, u.full_name AS author_name
+         FROM reviews r JOIN users u ON u.id = r.user_id
+         WHERE r.target_type = 'RESTAURANT' AND r.target_id = $1
+         ORDER BY r.created_at DESC`,
+        [restaurant.id]
+      ),
+    ]);
+    res.json({ restaurant, menu: menus.rows, reviews: reviews.rows });
   } catch (err) {
     next(err);
   }

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Calendar, Bus, CheckCircle2, Star, Plus, X, Users } from 'lucide-react';
+import { Calendar, Bus, CheckCircle2, Star, Plus, X, Users, MessageSquare } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { addDaysIso, formatInrFromPaise, generateIdempotencyKey } from '../lib/utils';
+import { ReviewsSection } from '../components/reviews/ReviewsSection';
 
 interface Tour {
   id: string;
@@ -19,12 +20,14 @@ interface Tour {
   transport_info: string;
   image_url: string;
   rating: string;
+  review_count?: number;
 }
 
 export function ToursPage() {
   const [travelDate, setTravelDate] = useState(addDaysIso(14));
   const [travelers, setTravelers] = useState(2);
   const [showCreate, setShowCreate] = useState(false);
+  const [reviewTour, setReviewTour] = useState<Tour | null>(null);
 
   // Create Tour Form Fields
   const [title, setTitle] = useState('');
@@ -231,25 +234,70 @@ export function ToursPage() {
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-navy-800 flex items-center justify-between">
+              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-navy-800 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="text-[11px] text-slate-400">Per traveler (+ 5% GST)</div>
                   <div className="font-display text-2xl font-extrabold text-navy-900 dark:text-white">
                     {formatInrFromPaise(t.price_paise)}
                   </div>
                 </div>
-                {user ? (
-                  <button onClick={() => bookTour.mutate(t.id)} disabled={bookTour.isPending} className="btn-accent">
-                    Book Tour ({travelers})
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReviewTour(t)}
+                    className="btn-secondary !py-2 !px-3 text-xs"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 text-orange-500" />
+                    Reviews{typeof t.review_count === 'number' && t.review_count > 0 ? ` (${t.review_count})` : ''}
                   </button>
-                ) : (
-                  <Link to="/login" className="btn-primary">Sign in to Book</Link>
-                )}
+                  {user ? (
+                    <button onClick={() => bookTour.mutate(t.id)} disabled={bookTour.isPending} className="btn-accent">
+                      Book Tour ({travelers})
+                    </button>
+                  ) : (
+                    <Link to="/login" className="btn-primary">Sign in to Book</Link>
+                  )}
+                </div>
               </div>
             </div>
           </div>
         ))}
       </div>
+
+      {/* Tour Reviews Modal */}
+      {reviewTour && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-sm"
+          onClick={() => setReviewTour(null)}
+        >
+          <div
+            className="relative max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-4 shadow-2xl dark:bg-navy-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between rounded-2xl bg-white/95 px-2 pb-2 pt-1 backdrop-blur dark:bg-navy-900/95">
+              <div className="text-xs font-bold uppercase tracking-wider text-sky-600">
+                Tour Reviews & Ratings
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewTour(null)}
+                className="rounded-xl p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-navy-800"
+                aria-label="Close reviews"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="[&>section]:!mt-2 [&>section]:!border-0 [&>section]:!p-3 [&>section]:!shadow-none">
+              <ReviewsSection
+                targetType="TOUR"
+                targetId={reviewTour.id}
+                targetName={reviewTour.title}
+                invalidateKeys={[['tours']]}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

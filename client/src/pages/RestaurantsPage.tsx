@@ -5,6 +5,7 @@ import { Search, Star, Clock, MapPin, ArrowLeft, Utensils } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatInrFromPaise } from '../lib/utils';
+import { ReviewsSection } from '../components/reviews/ReviewsSection';
 
 const CUISINES = ['All', 'Goan Seafood', 'Rajasthani Royal', 'Cafe & Himalayan', 'Kerala Coastal'];
 
@@ -110,6 +111,13 @@ export function RestaurantsPage() {
             </div>
           </div>
         </div>
+
+        <ReviewsSection
+          targetType="RESTAURANT"
+          targetId={String(r.id)}
+          targetName={String(r.name)}
+          invalidateKeys={[['restaurant-detail', slug], ['restaurants']]}
+        />
       </div>
     );
   }
