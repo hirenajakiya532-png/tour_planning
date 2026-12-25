@@ -16,12 +16,9 @@ export function Footer() {
               </span>
             </div>
             <p className="mt-4 text-sm leading-relaxed text-slate-400">
-              End-to-end smart tour planning, hotel bookings, curated dining, HMAC-signed digital passes,
-              and a double-entry ledger wallet built on PostgreSQL.
+              Your complete platform to plan trips, book verified hotels and tours, reserve top dining,
+              and manage digital QR travel passes in one place.
             </p>
-            <div className="mt-4 inline-flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-300">
-              Development Sandbox · Sample Catalog
-            </div>
           </div>
 
           <div>
@@ -47,19 +44,19 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="font-display text-sm font-bold uppercase tracking-wider text-white">Security Architecture</h4>
+            <h4 className="font-display text-sm font-bold uppercase tracking-wider text-white">Trust & Safety</h4>
             <ul className="mt-4 space-y-2.5 text-xs text-slate-400">
-              <li className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-400" /> OWASP Top 10 layered defenses</li>
-              <li className="flex items-center gap-2"><Lock className="h-4 w-4 text-sky-400" /> Scrypt + CSRF + RBAC sessions</li>
-              <li className="flex items-center gap-2"><QrCode className="h-4 w-4 text-orange-400" /> HMAC-SHA256 single-use QR passes</li>
-              <li className="flex items-center gap-2"><Wallet className="h-4 w-4 text-amber-400" /> Immutable double-entry ledger</li>
+              <li className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-400" /> Verified stays & instant confirmation</li>
+              <li className="flex items-center gap-2"><Lock className="h-4 w-4 text-sky-400" /> Encrypted accounts & secure sessions</li>
+              <li className="flex items-center gap-2"><QrCode className="h-4 w-4 text-orange-400" /> Tamper-resistant QR travel passes</li>
+              <li className="flex items-center gap-2"><Wallet className="h-4 w-4 text-amber-400" /> Transparent wallet & GST invoices</li>
             </ul>
           </div>
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-navy-800 pt-6 text-xs text-slate-500 sm:flex-row">
-          <p>© {new Date().getFullYear()} TOURIFY Platform. Live Razorpay & SMTP require production credentials.</p>
-          <p className="font-mono">API Docs: /api/docs · Health: /api/health</p>
+          <p>© {new Date().getFullYear()} TOURIFY. All rights reserved.</p>
+          <p>Support · Privacy · Terms</p>
         </div>
       </div>
     </footer>

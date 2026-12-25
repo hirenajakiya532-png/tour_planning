@@ -124,7 +124,7 @@ export function HomePage() {
           <div className="max-w-3xl animate-fade-up">
             <span className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/15 px-4 py-1.5 text-xs font-semibold text-sky-200 backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5 text-orange-400" />
-              All-in-One Smart Travel Platform · PostgreSQL + QR Passes
+              All-in-One Smart Travel Platform
             </span>
             <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight sm:text-6xl leading-[1.1]">
               Plan, Book & Unlock Every Journey with{' '}
@@ -133,9 +133,8 @@ export function HomePage() {
               </span>
             </h1>
             <p className="mt-5 text-lg text-slate-200/90 leading-relaxed max-w-2xl">
-              Discover curated destinations, build interactive map itineraries, book verified stays without
-              double-booking, reserve top dining, and travel smoothly with HMAC-signed QR passes & a
-              double-entry wallet.
+              Discover curated destinations, build interactive map itineraries, book verified stays,
+              reserve top dining, and travel smoothly with instant digital QR passes and your TOURIFY wallet.
             </p>
           </div>
 
@@ -173,10 +172,10 @@ export function HomePage() {
 
           {/* Trust Metrics */}
           <div className="mt-8 flex flex-wrap gap-6 text-sm text-sky-100/90">
-            <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-400" /> Double-Booking Prevention</span>
-            <span className="flex items-center gap-2"><QrCode className="h-4 w-4 text-sky-300" /> Single-Use Signed QR Passes</span>
-            <span className="flex items-center gap-2"><Wallet className="h-4 w-4 text-orange-400" /> Double-Entry Ledger Wallet</span>
-            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> Tamper-Evident Audit Chain</span>
+            <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-400" /> Verified Stays & Instant Booking</span>
+            <span className="flex items-center gap-2"><QrCode className="h-4 w-4 text-sky-300" /> Instant Digital QR Passes</span>
+            <span className="flex items-center gap-2"><Wallet className="h-4 w-4 text-orange-400" /> Secure Digital Wallet</span>
+            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> GST Invoices & Easy Refunds</span>
           </div>
         </div>
       </section>
@@ -285,24 +284,24 @@ export function HomePage() {
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-navy-900 via-navy-800 to-sky-700 p-8 sm:p-12 text-white shadow-premium">
           <div className="relative z-10 max-w-2xl">
             <span className="inline-block rounded-full bg-orange-500 px-3 py-1 text-xs font-bold uppercase tracking-wider">
-              Sandbox Welcome Offer
+              Plan Smarter
             </span>
             <h2 className="mt-4 font-display text-3xl font-extrabold sm:text-4xl">
-              Try End-to-End Booking with ₹50,000 Demo Wallet Credit
+              Your Entire Trip, Organized in One Beautiful Itinerary
             </h2>
             <p className="mt-3 text-slate-200">
-              Sign in with the pre-seeded traveler account to test transactional hotel bookings, QR pass
-              generation, staff check-in/check-out, late checkout calculation, and immutable ledger statements.
+              Combine stays, attractions, dining reservations, and digital entry passes with live route
+              mapping and transparent cost breakdowns.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link to="/planner" className="btn-accent">
                 Build Custom Itinerary
               </Link>
               <Link
-                to="/login"
+                to="/tours"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/20"
               >
-                Open Demo Account
+                Explore Tour Packages
               </Link>
             </div>
           </div>

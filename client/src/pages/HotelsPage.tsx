@@ -190,7 +190,6 @@ export function HotelsPage() {
           <h1 className="mt-1 font-display text-3xl font-extrabold text-navy-900 dark:text-white">
             Hotels & Verified Stays
           </h1>
-          <p className="mt-1 text-xs text-slate-500">{listQ.data?.dataSourceNotice}</p>
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
           <div className="relative flex-1 sm:w-64">

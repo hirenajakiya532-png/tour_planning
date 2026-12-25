@@ -89,7 +89,7 @@ export function WalletPage() {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-orange-500">Immutable Double-Entry Ledger</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-orange-500">Travel Balance & Receipts</span>
           <h1 className="mt-1 font-display text-3xl font-extrabold text-navy-900 dark:text-white">
             TOURIFY Digital Wallet
           </h1>
@@ -100,12 +100,9 @@ export function WalletPage() {
       </div>
 
       {configQ.data?.mode === 'sandbox' && (
-        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600 mt-0.5" />
-          <div>
-            <strong>Sandbox Development Mode:</strong> {configQ.data.notice} Orders still execute real server-side
-            HMAC-SHA256 signature verification, idempotency keys, and immutable PostgreSQL double-entry ledger writes.
-          </div>
+        <div className="mt-5 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+          <span>Payment gateway is currently in <strong>Test Mode</strong> — no real money is charged.</span>
         </div>
       )}
 
@@ -121,7 +118,7 @@ export function WalletPage() {
               {formatInrFromPaise(wallet?.balance_paise)}
             </div>
             <p className="mt-1 text-xs text-sky-100/80">
-              Currency: INR · Never trusts client-submitted balances
+              Currency: INR · Instant refunds & GST receipts
             </p>
           </div>
           <div className="mt-6 grid grid-cols-3 gap-2 text-xs">

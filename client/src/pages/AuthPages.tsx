@@ -4,13 +4,6 @@ import { ShieldCheck, Lock, Mail, ArrowRight, CheckCircle2 } from 'lucide-react'
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Customer', email: 'traveler@tourify.demo', pass: 'TourifyUser#2026', badge: '₹50k Wallet' },
-  { label: 'Super Admin', email: 'admin@tourify.demo', pass: 'TourifyAdmin#2026', badge: 'Full Console' },
-  { label: 'Hotel Admin', email: 'hotel@tourify.demo', pass: 'TourifyHotel#2026', badge: 'Check-In Desk' },
-  { label: 'Tour Operator', email: 'operator@tourify.demo', pass: 'TourifyTour#2026', badge: 'QR Verifier' },
-];
-
 export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -44,7 +37,7 @@ export function LoginPage() {
         <h1 className="mt-2 font-display text-2xl font-extrabold text-navy-900 dark:text-white">
           Sign in to TOURIFY
         </h1>
-        <p className="mt-1 text-sm text-slate-500">Protected by scrypt hashing, CSRF & brute-force lockout.</p>
+        <p className="mt-1 text-sm text-slate-500">Access your trips, bookings, passes, and wallet.</p>
 
         {error && (
           <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
@@ -84,28 +77,6 @@ export function LoginPage() {
             {busy ? 'Signing in...' : 'Sign In'} <ArrowRight className="h-4 w-4" />
           </button>
         </form>
-
-        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-800/60 dark:bg-amber-950/30">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-            Dev Sandbox Demo Accounts (Click to Autofill)
-          </div>
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                onClick={() => {
-                  setEmail(acc.email);
-                  setPassword(acc.pass);
-                }}
-                className="rounded-lg border border-amber-300/70 bg-white px-2.5 py-2 text-left text-xs hover:border-orange-500 dark:border-navy-700 dark:bg-navy-900"
-              >
-                <div className="font-bold text-navy-900 dark:text-white">{acc.label}</div>
-                <div className="text-[10px] text-slate-500">{acc.badge}</div>
-              </button>
-            ))}
-          </div>
-        </div>
 
         <p className="mt-6 text-center text-sm text-slate-500">
           New to TOURIFY?{' '}
@@ -167,17 +138,11 @@ export function RegisterPage() {
         {verifyToken ? (
           <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100">
             <div className="flex items-center gap-2 font-bold">
-              <CheckCircle2 className="h-5 w-5 text-emerald-500" /> Registered! Verify Email (Dev Mode)
+              <CheckCircle2 className="h-5 w-5 text-emerald-500" /> Account created! Please verify your email.
             </div>
-            <p className="mt-2 text-xs">
-              SMTP is not configured, so your verification token is shown here for local testing:
-            </p>
-            <code className="mt-2 block break-all rounded bg-white/80 p-2 text-xs font-mono text-navy-900">
-              {verifyToken}
-            </code>
             <div className="mt-3 flex gap-2">
               <Link to={`/verify-email?token=${verifyToken}`} className="btn-primary !py-2 !text-xs">
-                Verify Now
+                Verify Email
               </Link>
               <Link to="/dashboard" className="btn-secondary !py-2 !text-xs">
                 Go to Dashboard

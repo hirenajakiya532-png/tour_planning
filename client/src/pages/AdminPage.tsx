@@ -69,7 +69,7 @@ export function AdminPage() {
           <Lock className="mx-auto h-10 w-10 text-rose-500" />
           <h1 className="mt-4 font-display text-2xl font-extrabold">Authorized Admins Only</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Sign in with <code>admin@tourify.demo</code> to access platform analytics, users, double-entry ledger, and immutable audit logs.
+            Please sign in with an administrator account to access this console.
           </p>
           <Link to="/login" className="btn-accent mt-6">Sign In</Link>
         </div>

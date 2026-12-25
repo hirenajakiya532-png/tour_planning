@@ -104,8 +104,8 @@ export function RestaurantsPage() {
               ) : (
                 <Link to="/login" className="btn-primary w-full">Sign in to Reserve</Link>
               )}
-              <p className="rounded-lg bg-amber-50 p-2.5 text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                Delivery ordering is disabled until a live restaurant POS API is integrated.
+              <p className="rounded-lg bg-slate-50 p-2.5 text-[11px] text-slate-500 dark:bg-navy-950">
+                Table reservations only — dine-in payment at venue.
               </p>
             </div>
           </div>
@@ -122,7 +122,6 @@ export function RestaurantsPage() {
           <h1 className="mt-1 font-display text-3xl font-extrabold text-navy-900 dark:text-white">
             Restaurants & Table Reservations
           </h1>
-          <p className="mt-1 text-xs text-slate-500">{listQ.data?.foodOrderingNotice}</p>
         </div>
         <div className="relative w-full sm:w-72">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

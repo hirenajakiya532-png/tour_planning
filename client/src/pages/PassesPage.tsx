@@ -61,7 +61,7 @@ export function PassesPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">HMAC-SHA256 Signed QR Codes</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Digital Entry & Stay Tickets</span>
         <h1 className="mt-1 font-display text-3xl font-extrabold text-navy-900 dark:text-white">
           My Digital Passes
         </h1>
@@ -70,7 +70,7 @@ export function PassesPage() {
       {/* Purchase New Pass */}
       <div className="mt-6 card-surface p-6">
         <h2 className="font-display font-bold text-navy-900 dark:text-white flex items-center gap-2">
-          <Plus className="h-5 w-5 text-orange-500" /> Purchase Digital Entry Pass (Server-Priced via Wallet)
+          <Plus className="h-5 w-5 text-orange-500" /> Purchase Digital Entry Pass
         </h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-5">
           <select value={passType} onChange={(e) => setPassType(e.target.value as typeof passType)} className="input-field text-xs">

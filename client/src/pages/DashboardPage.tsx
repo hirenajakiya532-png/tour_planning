@@ -204,21 +204,18 @@ export function DashboardPage() {
       {/* Notifications, Active Sessions & Support */}
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="card-surface p-5">
-          <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex items-center justify-between gap-2 mb-3">
             <h3 className="font-display font-bold flex items-center gap-2"><Bell className="h-4 w-4 text-orange-500" /> Notifications</h3>
             <span
               className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                 notifQ.data?.firebase?.configured
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                  : 'border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                  : 'border-slate-200 bg-slate-100 text-slate-600'
               }`}
             >
-              {notifQ.data?.firebase?.configured ? 'Firebase FCM Live' : 'Firebase Key Pending'}
+              {notifQ.data?.firebase?.configured ? 'Live' : 'In-App'}
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 mb-2">
-            Project: <code>{notifQ.data?.firebase?.projectId || 'tour-f5f41'}</code> · Persisted in MySQL <code>tour</code>
-          </p>
           <button
             onClick={() => testPush.mutate()}
             disabled={testPush.isPending}
