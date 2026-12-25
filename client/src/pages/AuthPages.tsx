@@ -139,10 +139,26 @@ export function RegisterPage() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [verifyToken, setVerifyToken] = useState('');
+  const [otpStep, setOtpStep] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [otpMsg, setOtpMsg] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const { refreshUser, notify } = useAuth();
   const navigate = useNavigate();
+
+  const startCooldown = () => {
+    setResendCooldown(30);
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
 
   const pwChecks = getPasswordChecks(password);
   const pwValid = pwChecks.every((c) => c.ok);
@@ -166,23 +182,49 @@ export function RegisterPage() {
     }
     setBusy(true);
     try {
-      const res = await api.post<{ devEmailVerificationToken?: string }>('/auth/register', {
+      await api.post('/auth/register', {
         fullName: fullName.trim(),
         email,
         phone,
         password,
       });
       await refreshUser();
-      notify('Account created! Welcome to TOURIFY.', 'success');
-      if (res.devEmailVerificationToken) {
-        setVerifyToken(res.devEmailVerificationToken);
-      } else {
-        navigate('/dashboard');
-      }
+      setOtpStep(true);
+      setOtpMsg(`A 6-digit verification OTP has been sent to ${email}.`);
+      startCooldown();
+      notify('OTP sent to your email!', 'success');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Registration failed.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const verifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      await api.post('/auth/verify-email', { email, otp });
+      await refreshUser();
+      notify('Email verified successfully!', 'success');
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Invalid or expired OTP.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendOtp = async () => {
+    setError('');
+    try {
+      await api.post('/auth/resend-otp', { email });
+      setOtpMsg(`A fresh 6-digit OTP has been sent to ${email}.`);
+      startCooldown();
+      notify('New OTP sent!', 'info');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to resend OTP.');
     }
   };
 
@@ -196,20 +238,50 @@ export function RegisterPage() {
           Create your account
         </h1>
 
-        {verifyToken ? (
-          <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100">
-            <div className="flex items-center gap-2 font-bold">
-              <CheckCircle2 className="h-5 w-5 text-emerald-500" /> Account created! Please verify your email.
+        {otpStep ? (
+          <form onSubmit={verifyOtp} className="mt-6 space-y-4">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-100">
+              <div className="flex items-center gap-2 font-bold">
+                <CheckCircle2 className="h-5 w-5 text-emerald-500" /> Enter Email OTP
+              </div>
+              <p className="mt-1 text-xs">{otpMsg}</p>
             </div>
-            <div className="mt-3 flex gap-2">
-              <Link to={`/verify-email?token=${verifyToken}`} className="btn-primary !py-2 !text-xs">
-                Verify Email
-              </Link>
-              <Link to="/dashboard" className="btn-secondary !py-2 !text-xs">
-                Go to Dashboard
+            {error && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {error}
+              </div>
+            )}
+            <div>
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">6-Digit OTP</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                pattern="\d{6}"
+                className="input-field mt-1 text-center font-mono text-2xl font-bold tracking-[0.5em]"
+                placeholder="000000"
+              />
+            </div>
+            <button disabled={busy || otp.length !== 6} className="btn-accent w-full !py-3">
+              {busy ? 'Verifying...' : 'Verify OTP & Continue'}
+            </button>
+            <div className="flex items-center justify-between text-xs">
+              <button
+                type="button"
+                disabled={resendCooldown > 0}
+                onClick={resendOtp}
+                className="font-semibold text-sky-600 hover:underline disabled:text-slate-400"
+              >
+                {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : 'Resend OTP'}
+              </button>
+              <Link to="/dashboard" className="text-slate-500 hover:underline">
+                Skip for now →
               </Link>
             </div>
-          </div>
+          </form>
         ) : (
           <form onSubmit={submit} className="mt-6 space-y-4">
             {error && (
@@ -293,21 +365,37 @@ export function RegisterPage() {
 
 export function VerifyEmailPage() {
   const [params] = useSearchParams();
-  const [token, setToken] = useState(params.get('token') || '');
+  const [email, setEmail] = useState(params.get('email') || '');
+  const [otp, setOtp] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const { refreshUser } = useAuth();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg('');
     setErr('');
+    setBusy(true);
     try {
-      const res = await api.post<{ message: string }>('/auth/verify-email', { token });
+      const res = await api.post<{ message: string }>('/auth/verify-email', { email, otp });
       setMsg(res.message);
       await refreshUser();
     } catch (error) {
-      setErr(error instanceof ApiError ? error.message : 'Verification failed.');
+      setErr(error instanceof ApiError ? error.message : 'Invalid or expired OTP.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    setErr('');
+    setMsg('');
+    try {
+      const res = await api.post<{ message: string }>('/auth/resend-otp', { email });
+      setMsg(res.message);
+    } catch (error) {
+      setErr(error instanceof ApiError ? error.message : 'Could not resend OTP.');
     }
   };
 
@@ -315,12 +403,36 @@ export function VerifyEmailPage() {
     <div className="mx-auto max-w-md px-4 py-16">
       <div className="card-surface p-8">
         <Mail className="h-8 w-8 text-sky-500" />
-        <h1 className="mt-3 font-display text-2xl font-extrabold text-navy-900 dark:text-white">Verify Email</h1>
+        <h1 className="mt-3 font-display text-2xl font-extrabold text-navy-900 dark:text-white">Verify Email via OTP</h1>
+        <p className="mt-1 text-sm text-slate-500">Enter your email and the 6-digit OTP sent to your inbox.</p>
         {msg && <div className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{msg}</div>}
         {err && <div className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</div>}
         <form onSubmit={submit} className="mt-5 space-y-4">
-          <input value={token} onChange={(e) => setToken(e.target.value)} className="input-field font-mono text-xs" placeholder="Paste verification token" required />
-          <button className="btn-primary w-full">Confirm Email</button>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="input-field"
+            placeholder="you@example.com"
+          />
+          <input
+            type="text"
+            inputMode="numeric"
+            required
+            maxLength={6}
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            pattern="\d{6}"
+            className="input-field text-center font-mono text-2xl font-bold tracking-[0.5em]"
+            placeholder="000000"
+          />
+          <button disabled={busy || otp.length !== 6} className="btn-primary w-full">
+            {busy ? 'Verifying...' : 'Verify OTP'}
+          </button>
+          <button type="button" onClick={resend} disabled={!email} className="w-full text-center text-xs font-semibold text-sky-600 hover:underline disabled:text-slate-400">
+            Resend 6-Digit OTP
+          </button>
         </form>
       </div>
     </div>

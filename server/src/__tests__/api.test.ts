@@ -126,7 +126,7 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     });
     assert.equal(badInput.status, 400);
 
-    const reg = await client.request<{ user: { email: string }; devEmailVerificationToken: string }>(
+    const reg = await client.request<{ user: { email: string }; otpSent: boolean; devOtp: string }>(
       'POST',
       '/api/auth/register',
       {
@@ -137,10 +137,27 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
       }
     );
     assert.equal(reg.status, 201);
-    assert.ok(reg.data.devEmailVerificationToken);
+    assert.equal(reg.data.otpSent, true);
+    assert.match(reg.data.devOtp, /^\d{6}$/);
 
+    // Wrong OTP must fail
+    const badOtp = await client.request('POST', '/api/auth/verify-email', {
+      email: 'explorer.test@example.com',
+      otp: '000000',
+    });
+    assert.equal(badOtp.status, 400);
+
+    // Resend OTP issues fresh 6-digit OTP and invalidates old one
+    const resent = await client.request<{ devOtp: string }>('POST', '/api/auth/resend-otp', {
+      email: 'explorer.test@example.com',
+    });
+    assert.equal(resent.status, 200);
+    assert.match(resent.data.devOtp, /^\d{6}$/);
+
+    // Valid OTP verifies email
     const ver = await client.request('POST', '/api/auth/verify-email', {
-      token: reg.data.devEmailVerificationToken,
+      email: 'explorer.test@example.com',
+      otp: resent.data.devOtp,
     });
     assert.equal(ver.status, 200);
 

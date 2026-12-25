@@ -27,6 +27,16 @@ const passwordPolicy = z
   .regex(/[0-9]/, 'Password must include at least one number')
   .regex(/[^A-Za-z0-9]/, 'Password must include at least one symbol');
 
+const OTP_TTL_MS = 10 * 60 * 1000;
+
+function generateOtp6(): string {
+  return crypto.randomInt(100000, 1000000).toString();
+}
+
+function hashOtp(userId: string, otp: string): string {
+  return sha256(`${userId}:${otp}`);
+}
+
 const registerSchema = z.object({
   fullName: z
     .string()
@@ -98,7 +108,7 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
 
     const userId = crypto.randomUUID();
     const passwordHash = await hashPassword(password);
-    const verifyToken = randomToken(24);
+    const otp = generateOtp6();
 
     await withTransaction(async (tx) => {
       await tx.query(
@@ -110,20 +120,20 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
       await tx.query(
         `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, expires_at)
          VALUES ($1,$2,'EMAIL_VERIFY',$3,$4)`,
-        [crypto.randomUUID(), userId, sha256(verifyToken), new Date(Date.now() + 24 * 3600_000).toISOString()]
+        [crypto.randomUUID(), userId, hashOtp(userId, otp), new Date(Date.now() + OTP_TTL_MS).toISOString()]
       );
       await tx.query(
         `INSERT INTO notifications (id, user_id, category, title, message, metadata)
-         VALUES ($1,$2,'SECURITY','Welcome to TOURIFY','Your account is ready. Please verify your email address to unlock full account security.','{}')`,
+         VALUES ($1,$2,'SECURITY','Welcome to TOURIFY','Your account is ready. Enter the 6-digit OTP sent to your email to verify your account.','{}')`,
         [crypto.randomUUID(), userId]
       );
     });
 
     await sendEmail(
       email,
-      'Verify your TOURIFY email',
-      `<p>Hello ${fullName},</p><p>Verify your email using token: <code>${verifyToken}</code></p><p>Link: ${env.CLIENT_ORIGIN}/verify-email?token=${verifyToken}</p>`,
-      `Hello ${fullName}, verify your email with token: ${verifyToken}`
+      'Your TOURIFY Verification OTP',
+      `<div style="font-family:Inter,Arial,sans-serif;padding:24px;color:#0B1F3A"><h2>Verify your email</h2><p>Hello ${fullName},</p><p>Use this 6-digit OTP to verify your TOURIFY account (valid for 10 minutes):</p><div style="font-size:32px;font-weight:800;letter-spacing:8px;padding:16px 24px;background:#f1f5f9;border-radius:12px;display:inline-block;margin:12px 0">${otp}</div><p style="font-size:12px;color:#64748b">If you did not request this, please ignore this email.</p></div>`,
+      `Hello ${fullName}, your TOURIFY verification OTP is: ${otp} (valid for 10 minutes).`
     );
 
     const sessionToken = await createSession(userId, meta.ipAddress, meta.userAgent);
@@ -148,7 +158,8 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
         role: 'CUSTOMER',
         emailVerified: false,
       },
-      ...(env.NODE_ENV !== 'production' ? { devEmailVerificationToken: verifyToken } : {}),
+      otpSent: true,
+      ...(env.NODE_ENV !== 'production' ? { devOtp: otp } : {}),
     });
   } catch (err) {
     next(err);
@@ -391,36 +402,99 @@ authRouter.delete('/sessions/:id', requireAuth, async (req, res, next) => {
   }
 });
 
-authRouter.post('/verify-email', authLimiter, validateBody(z.object({ token: z.string().min(10) })), async (req, res, next) => {
-  try {
-    const hash = sha256(req.body.token);
-    const tokRes = await db.query<{ id: string; user_id: string }>(
-      `SELECT id, user_id FROM auth_tokens
-       WHERE token_hash = $1 AND purpose = 'EMAIL_VERIFY' AND used_at IS NULL AND expires_at > NOW()`,
-      [hash]
-    );
-    if (tokRes.rowCount === 0) throw new BadRequestError('Invalid or expired verification token.');
+authRouter.post(
+  '/resend-otp',
+  authLimiter,
+  validateBody(z.object({ email: z.string().trim().email().toLowerCase() })),
+  async (req, res, next) => {
+    try {
+      const { email } = req.body;
+      const uRes = await db.query<{ id: string; full_name: string; email_verified: boolean }>(
+        'SELECT id, full_name, email_verified FROM users WHERE email = $1',
+        [email]
+      );
 
-    const tok = tokRes.rows[0];
-    await withTransaction(async (tx) => {
-      await tx.query('UPDATE auth_tokens SET used_at = NOW() WHERE id = $1', [tok.id]);
-      await tx.query('UPDATE users SET email_verified = TRUE, email_verified_at = NOW() WHERE id = $1', [tok.user_id]);
-    });
+      let devOtp: string | undefined;
+      if (uRes.rowCount > 0 && !uRes.rows[0].email_verified) {
+        const user = uRes.rows[0];
+        const otp = generateOtp6();
+        await withTransaction(async (tx) => {
+          await tx.query(
+            `UPDATE auth_tokens SET used_at = NOW() WHERE user_id = $1 AND purpose = 'EMAIL_VERIFY' AND used_at IS NULL`,
+            [user.id]
+          );
+          await tx.query(
+            `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, expires_at)
+             VALUES ($1,$2,'EMAIL_VERIFY',$3,$4)`,
+            [crypto.randomUUID(), user.id, hashOtp(user.id, otp), new Date(Date.now() + OTP_TTL_MS).toISOString()]
+          );
+        });
 
-    await logAudit({
-      userId: tok.user_id,
-      action: 'EMAIL_VERIFIED',
-      entityType: 'USER',
-      entityId: tok.user_id,
-      status: 'SUCCESS',
-      ...reqMeta(req),
-    });
+        await sendEmail(
+          email,
+          'Your New TOURIFY Verification OTP',
+          `<div style="font-family:Inter,Arial,sans-serif;padding:24px;color:#0B1F3A"><h2>Verification OTP</h2><p>Hello ${user.full_name},</p><p>Your new 6-digit OTP (valid for 10 minutes):</p><div style="font-size:32px;font-weight:800;letter-spacing:8px;padding:16px 24px;background:#f1f5f9;border-radius:12px;display:inline-block;margin:12px 0">${otp}</div></div>`,
+          `Your new TOURIFY verification OTP is: ${otp} (valid for 10 minutes).`
+        );
+        if (env.NODE_ENV !== 'production') devOtp = otp;
+      }
 
-    res.json({ ok: true, message: 'Email verified successfully.' });
-  } catch (err) {
-    next(err);
+      res.json({
+        ok: true,
+        message: 'If your account exists and is unverified, a 6-digit OTP has been sent to your email.',
+        ...(devOtp ? { devOtp } : {}),
+      });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
+
+authRouter.post(
+  '/verify-email',
+  authLimiter,
+  validateBody(
+    z.object({
+      email: z.string().trim().email().toLowerCase(),
+      otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be exactly 6 digits'),
+    })
+  ),
+  async (req, res, next) => {
+    try {
+      const { email, otp } = req.body;
+      const uRes = await db.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [email]);
+      if (uRes.rowCount === 0) throw new BadRequestError('Invalid email or OTP.');
+
+      const userId = uRes.rows[0].id;
+      const tokRes = await db.query<{ id: string }>(
+        `SELECT id FROM auth_tokens
+         WHERE user_id = $1 AND token_hash = $2 AND purpose = 'EMAIL_VERIFY'
+           AND used_at IS NULL AND expires_at > NOW()`,
+        [userId, hashOtp(userId, otp)]
+      );
+      if (tokRes.rowCount === 0) throw new BadRequestError('Invalid or expired 6-digit OTP.');
+
+      const tokId = tokRes.rows[0].id;
+      await withTransaction(async (tx) => {
+        await tx.query('UPDATE auth_tokens SET used_at = NOW() WHERE id = $1', [tokId]);
+        await tx.query('UPDATE users SET email_verified = TRUE, email_verified_at = NOW() WHERE id = $1', [userId]);
+      });
+
+      await logAudit({
+        userId,
+        action: 'EMAIL_VERIFIED_OTP',
+        entityType: 'USER',
+        entityId: userId,
+        status: 'SUCCESS',
+        ...reqMeta(req),
+      });
+
+      res.json({ ok: true, message: 'Email verified successfully via OTP.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 authRouter.post('/forgot-password', authLimiter, validateBody(forgotSchema), async (req, res, next) => {
   try {
