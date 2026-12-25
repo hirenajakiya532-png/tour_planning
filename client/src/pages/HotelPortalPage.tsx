@@ -327,6 +327,45 @@ export function HotelPortalPage() {
         </div>
       </div>
 
+      {/* Always-visible Quick QR Camera Action Bar */}
+      {tab !== 'scanner' && (
+        <div className="mt-6 rounded-2xl bg-gradient-to-r from-navy-900 via-navy-800 to-sky-700 p-4 sm:p-5 text-white flex flex-wrap items-center justify-between gap-4 shadow-card">
+          <div className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-500 text-white shrink-0">
+              <Camera className="h-6 w-6" />
+            </span>
+            <div>
+              <h2 className="font-display text-base sm:text-lg font-extrabold">Scan Guest QR Code (Check-In & Check-Out)</h2>
+              <p className="text-xs text-sky-100/90">
+                Open your camera to check guests in (credits your Hostel Wallet) or check them out on departure.
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => {
+                setScanMode('CHECK_IN');
+                setTab('scanner');
+                setTimeout(() => startCamera(), 100);
+              }}
+              className="btn-accent !py-2 !px-4 !text-xs"
+            >
+              <Camera className="h-4 w-4" /> Scan Check-In
+            </button>
+            <button
+              onClick={() => {
+                setScanMode('CHECK_OUT');
+                setTab('scanner');
+                setTimeout(() => startCamera(), 100);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/20"
+            >
+              <ScanLine className="h-4 w-4" /> Scan Check-Out
+            </button>
+          </div>
+        </div>
+      )}
+
       {tab === 'properties' && (
         <div className="mt-8 grid gap-6 lg:grid-cols-12">
           {/* Add Hotel / Hostel Form */}
