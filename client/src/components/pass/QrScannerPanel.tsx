@@ -155,9 +155,9 @@ export function QrScannerPanel({
   const isWarn = result && !isValid && ['ALREADY_USED', 'EXPIRED'].includes(String(result.result));
 
   return (
-    <div className="grid gap-6 xl:grid-cols-12 items-start">
+    <div className="grid gap-5 sm:gap-6 xl:grid-cols-12 items-start min-w-0">
       {/* Left: Camera Viewfinder & Controls */}
-      <div className="xl:col-span-6 card-surface p-5 sm:p-6 space-y-5">
+      <div className="xl:col-span-6 min-w-0 card-surface p-4 sm:p-6 space-y-4 sm:space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-extrabold text-navy-900 dark:text-white flex items-center gap-2">
@@ -308,7 +308,7 @@ export function QrScannerPanel({
       </div>
 
       {/* Right: Structured Verification Result Card */}
-      <div className="xl:col-span-6 card-surface p-5 sm:p-6">
+      <div className="xl:col-span-6 min-w-0 card-surface p-4 sm:p-6">
         {result ? (
           <div className="space-y-4">
             <div
@@ -355,9 +355,9 @@ export function QrScannerPanel({
 
             {passData && (
               <div className="rounded-2xl bg-slate-50 p-4 space-y-2.5 text-xs dark:bg-navy-950/70">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-slate-400 font-semibold uppercase">Pass Code</span>
-                  <span className="font-mono font-bold text-sky-600 dark:text-sky-400">{String(passData.pass_code || '')}</span>
+                  <span className="font-mono font-bold text-sky-600 dark:text-sky-400 break-all">{String(passData.pass_code || '')}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-slate-400 font-semibold uppercase">Traveler</span>

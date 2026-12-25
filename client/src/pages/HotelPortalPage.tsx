@@ -282,18 +282,18 @@ export function HotelPortalPage() {
             </button>
           </div>
 
-          <div className="card-surface p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white">Recent Guest Requests</h2>
-              <button onClick={() => setTab('requests')} className="text-xs font-bold text-sky-600 hover:underline">
+          <div className="card-surface p-4 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 className="font-display text-base sm:text-lg font-bold text-navy-900 dark:text-white">Recent Guest Requests</h2>
+              <button onClick={() => setTab('requests')} className="text-xs font-bold text-sky-600 hover:underline shrink-0">
                 View All →
               </button>
             </div>
             <div className="space-y-2.5">
               {bookings.slice(0, 4).map((b) => (
-                <div key={String(b.id)} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs dark:border-navy-800 dark:bg-navy-950/60">
-                  <div>
-                    <div className="font-semibold text-navy-900 dark:text-white">
+                <div key={String(b.id)} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5 text-xs dark:border-navy-800 dark:bg-navy-950/60">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold text-navy-900 dark:text-white truncate">
                       {String(b.guest_name)} · <span className="text-slate-500 font-normal">{String(b.room_type)}</span>
                     </div>
                     <div className="text-slate-500 mt-0.5">{formatDate(String(b.check_in_date))} → {formatDate(String(b.check_out_date))}</div>
@@ -348,23 +348,23 @@ export function HotelPortalPage() {
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 mb-2">
                     <ImagePlus className="h-4 w-4 text-sky-500" /> Photo Gallery ({(h.photos || []).length})
                   </div>
-                  <div className="flex flex-wrap gap-2 mb-3">
+                  <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 mb-3">
                     {(h.photos || []).map((src, i) => (
-                      <img key={`${src}-${i}`} src={src} alt={h.name} className="h-16 w-24 rounded-xl object-cover border border-slate-200 dark:border-navy-700" />
+                      <img key={`${src}-${i}`} src={src} alt={h.name} className="h-16 w-24 shrink-0 rounded-xl object-cover border border-slate-200 dark:border-navy-700" />
                     ))}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       value={pDraft}
                       onChange={(e) => setNewPhotoByHotel((p) => ({ ...p, [h.id]: e.target.value }))}
                       placeholder="Paste hotel photo URL (https://...)"
-                      className="input-field !py-2 text-xs flex-1"
+                      className="input-field !py-2 text-xs flex-1 min-w-0"
                     />
                     <button
                       type="button"
                       disabled={!pDraft.trim() || addPhoto.isPending}
                       onClick={() => addPhoto.mutate({ hotelId: h.id, url: pDraft.trim() })}
-                      className="btn-secondary !py-2 !text-xs"
+                      className="btn-secondary !py-2 !text-xs w-full sm:w-auto shrink-0"
                     >
                       Add Photo
                     </button>
@@ -395,13 +395,13 @@ export function HotelPortalPage() {
                       </div>
                     ))}
                   </div>
-                  <div className="grid gap-2 sm:grid-cols-6">
-                    <input value={draft.itemName} onChange={(e) => setMenuDraftByHotel((p) => ({ ...p, [h.id]: { ...draft, itemName: e.target.value } }))} placeholder="Dish name" className="input-field !py-1.5 text-xs sm:col-span-2" />
-                    <select value={draft.category} onChange={(e) => setMenuDraftByHotel((p) => ({ ...p, [h.id]: { ...draft, category: e.target.value } }))} className="input-field !py-1.5 text-xs">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+                    <input value={draft.itemName} onChange={(e) => setMenuDraftByHotel((p) => ({ ...p, [h.id]: { ...draft, itemName: e.target.value } }))} placeholder="Dish name" className="input-field !py-2 sm:!py-1.5 text-xs col-span-2" />
+                    <select value={draft.category} onChange={(e) => setMenuDraftByHotel((p) => ({ ...p, [h.id]: { ...draft, category: e.target.value } }))} className="input-field !py-2 sm:!py-1.5 text-xs">
                       <option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snacks</option><option>Beverages</option>
                     </select>
-                    <input type="number" min={0} value={draft.priceInr} onChange={(e) => setMenuDraftByHotel((p) => ({ ...p, [h.id]: { ...draft, priceInr: e.target.value } }))} placeholder="₹" className="input-field !py-1.5 text-xs" />
-                    <select value={draft.isVeg ? 'veg' : 'nonveg'} onChange={(e) => setMenuDraftByHotel((p) => ({ ...p, [h.id]: { ...draft, isVeg: e.target.value === 'veg' } }))} className="input-field !py-1.5 text-xs">
+                    <input type="number" min={0} value={draft.priceInr} onChange={(e) => setMenuDraftByHotel((p) => ({ ...p, [h.id]: { ...draft, priceInr: e.target.value } }))} placeholder="₹" className="input-field !py-2 sm:!py-1.5 text-xs" />
+                    <select value={draft.isVeg ? 'veg' : 'nonveg'} onChange={(e) => setMenuDraftByHotel((p) => ({ ...p, [h.id]: { ...draft, isVeg: e.target.value === 'veg' } }))} className="input-field !py-2 sm:!py-1.5 text-xs col-span-2 sm:col-span-1">
                       <option value="veg">Veg</option><option value="nonveg">Non-Veg</option>
                     </select>
                     <button
@@ -413,7 +413,7 @@ export function HotelPortalPage() {
                           item: { itemName: draft.itemName.trim(), category: draft.category, priceInr: Number(draft.priceInr || 0), isVeg: draft.isVeg },
                         })
                       }
-                      className="btn-primary !py-1.5 !text-xs"
+                      className="btn-primary !py-2 sm:!py-1.5 !text-xs col-span-2 sm:col-span-1"
                     >
                       Add Dish
                     </button>
@@ -468,14 +468,14 @@ export function HotelPortalPage() {
 
       {/* CLIENT REQUESTS TAB */}
       {tab === 'requests' && (
-        <div className="card-surface p-6">
-          <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white mb-4">
+        <div className="card-surface p-4 sm:p-6">
+          <h2 className="font-display text-base sm:text-lg font-bold text-navy-900 dark:text-white mb-4">
             Client Requests & Stay QR Passes ({bookings.length})
           </h2>
           <div className="space-y-3">
             {bookings.map((b) => (
-              <div key={String(b.id)} className="rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4 text-xs dark:border-navy-700">
-                <div className="space-y-1">
+              <div key={String(b.id)} className="rounded-2xl border border-slate-200 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 text-xs dark:border-navy-700">
+                <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono font-bold text-sky-600">{String(b.pass_code || b.booking_code)}</span>
                     <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusBadgeClass(String(b.stay_status || b.status))}`}>
@@ -483,26 +483,26 @@ export function HotelPortalPage() {
                     </span>
                     <span className="font-bold text-emerald-600">Payout: {formatInrFromPaise(b.total_paise as number)}</span>
                   </div>
-                  <div className="font-display text-sm font-bold text-navy-900 dark:text-white">
+                  <div className="font-display text-sm font-bold text-navy-900 dark:text-white break-words">
                     {String(b.guest_name)} · {String(b.hotel_name)} ({String(b.room_type)})
                   </div>
-                  <div className="flex flex-wrap gap-3 text-slate-500">
-                    <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" /> {formatDate(String(b.check_in_date))} → {formatDate(String(b.check_out_date))}</span>
-                    {Boolean(b.guest_email) && <span className="flex items-center gap-1"><Mail className="h-3.5 w-3.5 text-sky-500" /> {String(b.guest_email)}</span>}
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-slate-500">
+                    <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5 shrink-0" /> {formatDate(String(b.check_in_date))} → {formatDate(String(b.check_out_date))}</span>
+                    {Boolean(b.guest_email) && <span className="flex items-center gap-1 break-all"><Mail className="h-3.5 w-3.5 text-sky-500 shrink-0" /> {String(b.guest_email)}</span>}
                     {Boolean(b.guest_phone) && (
                       <a href={`tel:${String(b.guest_phone)}`} className="flex items-center gap-1 font-mono text-emerald-600 hover:underline">
-                        <Phone className="h-3.5 w-3.5" /> {String(b.guest_phone)}
+                        <Phone className="h-3.5 w-3.5 shrink-0" /> {String(b.guest_phone)}
                       </a>
                     )}
                   </div>
                 </div>
                 {Boolean(b.qr_payload) && b.stay_status === 'RESERVED' && (
-                  <button onClick={() => openScanner('CHECK_IN', String(b.qr_payload))} className="btn-accent !py-2 !px-4 !text-xs">
+                  <button onClick={() => openScanner('CHECK_IN', String(b.qr_payload))} className="btn-accent !py-2 !px-4 !text-xs w-full sm:w-auto shrink-0">
                     <ScanLine className="h-4 w-4" /> Scan Check-In
                   </button>
                 )}
                 {Boolean(b.qr_payload) && b.stay_status === 'CHECKED_IN' && (
-                  <button onClick={() => openScanner('CHECK_OUT', String(b.qr_payload))} className="btn-primary !py-2 !px-4 !text-xs">
+                  <button onClick={() => openScanner('CHECK_OUT', String(b.qr_payload))} className="btn-primary !py-2 !px-4 !text-xs w-full sm:w-auto shrink-0">
                     <ScanLine className="h-4 w-4" /> Scan Check-Out
                   </button>
                 )}
@@ -532,10 +532,10 @@ export function HotelPortalPage() {
 
       {/* NOTIFY GUESTS TAB */}
       {tab === 'notify' && (
-        <div className="card-surface p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <Bell className="h-5 w-5 text-orange-500" />
-            <h2 className="font-display text-xl font-bold text-navy-900 dark:text-white">
+        <div className="card-surface p-4 sm:p-6 space-y-4">
+          <div className="flex items-start gap-2">
+            <Bell className="h-5 w-5 text-orange-500 shrink-0 mt-0.5" />
+            <h2 className="font-display text-lg sm:text-xl font-bold text-navy-900 dark:text-white leading-snug">
               Send Notification to Your Hotel Guests Only
             </h2>
           </div>
@@ -575,7 +575,7 @@ export function HotelPortalPage() {
           <button
             onClick={() => sendGuestAlert.mutate()}
             disabled={sendGuestAlert.isPending || !notifyTitle.trim() || !notifyMessage.trim() || hotels.length === 0}
-            className="btn-accent"
+            className="btn-accent w-full sm:w-auto"
           >
             <Send className="h-4 w-4" />
             {sendGuestAlert.isPending ? 'Sending...' : 'Send Notification'}
