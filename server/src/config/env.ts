@@ -17,12 +17,14 @@ const EnvSchema = z.object({
   // Database selector: mysql | postgres | embedded-pglite
   DB_CLIENT: z.enum(['mysql', 'postgres', 'embedded-pglite', 'auto']).default('auto'),
 
-  // MySQL / MariaDB (e.g. XAMPP phpMyAdmin database `tour`)
+  // MySQL / MariaDB (e.g. XAMPP local or Aiven / TiDB Serverless cloud)
   MYSQL_HOST: z.string().default('127.0.0.1'),
   MYSQL_PORT: z.coerce.number().int().default(3306),
   MYSQL_USER: z.string().default('root'),
   MYSQL_PASSWORD: z.string().default(''),
   MYSQL_DATABASE: z.string().default('tour'),
+  MYSQL_SSL: z.string().optional().default('false'),
+  MYSQL_SSL_REJECT_UNAUTHORIZED: z.string().optional().default('true'),
 
   // PostgreSQL
   DATABASE_URL: z.string().optional().default(''),

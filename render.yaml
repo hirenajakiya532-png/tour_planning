@@ -24,6 +24,10 @@ services:
         sync: false
       - key: MYSQL_DATABASE
         value: tour
+      - key: MYSQL_SSL
+        value: "true"
+      - key: MYSQL_SSL_REJECT_UNAUTHORIZED
+        value: "true"
       - key: CLIENT_ORIGIN
         sync: false
       - key: FIREBASE_PROJECT_ID

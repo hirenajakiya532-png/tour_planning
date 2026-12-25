@@ -49,6 +49,14 @@ export async function initDatabase(options?: { memory?: boolean; dialect?: Activ
       multipleStatements: true,
       timezone: 'Z',
       dateStrings: false,
+      ...(env.MYSQL_SSL === 'true'
+        ? {
+            ssl: {
+              minVersion: 'TLSv1.2',
+              rejectUnauthorized: env.MYSQL_SSL_REJECT_UNAUTHORIZED !== 'false',
+            },
+          }
+        : {}),
     });
     await mysqlPool.query('SELECT 1');
   } else if (activeDialect === 'postgres') {
