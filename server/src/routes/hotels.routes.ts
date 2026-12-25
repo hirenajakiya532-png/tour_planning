@@ -325,6 +325,96 @@ hotelsRouter.delete(
   }
 );
 
+/**
+ * Send notification ONLY to guests who booked this specific hotel/hostel.
+ * Strictly blocks notifying guests of other hotels.
+ */
+hotelsRouter.post(
+  '/partner/notify-guests',
+  requireRole('HOTEL_ADMIN', 'SUPER_ADMIN'),
+  validateBody(
+    z.object({
+      hotelId: z.string().uuid(),
+      title: z.string().trim().min(3).max(120),
+      message: z.string().trim().min(5).max(800),
+      guestUserId: z.string().uuid().optional(),
+    })
+  ),
+  async (req, res, next) => {
+    try {
+      const { hotelId, title, message, guestUserId } = req.body;
+      const hRes = await db.query<{ id: string; name: string; owner_id: string | null }>(
+        'SELECT id, name, owner_id FROM hotels WHERE id = $1',
+        [hotelId]
+      );
+      if (hRes.rowCount === 0) throw new NotFoundError('Hotel not found.');
+      const hotel = hRes.rows[0];
+      if (req.user!.role !== 'SUPER_ADMIN' && hotel.owner_id !== req.user!.id) {
+        throw new ForbiddenError('You can only notify guests who booked your own hotel/hostel.');
+      }
+
+      // Query ONLY distinct guests who booked THIS hotel
+      const guestRes = guestUserId
+        ? await db.query<{ user_id: string }>(
+            `SELECT DISTINCT user_id FROM hotel_bookings WHERE hotel_id = $1 AND user_id = $2`,
+            [hotelId, guestUserId]
+          )
+        : await db.query<{ user_id: string }>(
+            `SELECT DISTINCT user_id FROM hotel_bookings WHERE hotel_id = $1`,
+            [hotelId]
+          );
+
+      if (guestRes.rowCount === 0) {
+        return res.status(404).json({
+          error: {
+            code: 'NO_GUESTS',
+            message: guestUserId
+              ? 'Selected guest has not booked this hotel.'
+              : 'No guests have booked this hotel yet.',
+          },
+        });
+      }
+
+      const fullTitle = `[${hotel.name}] ${title}`;
+      for (const row of guestRes.rows) {
+        await db.query(
+          `INSERT INTO notifications (id, user_id, category, title, message, metadata)
+           VALUES ($1,$2,'HOTEL_MESSAGE',$3,$4,$5::jsonb)`,
+          [
+            crypto.randomUUID(),
+            row.user_id,
+            fullTitle,
+            message,
+            JSON.stringify({ hotelId, hotelName: hotel.name, senderId: req.user!.id }),
+          ]
+        );
+        realtime.sendToUser(row.user_id, 'wallet:updated', { description: fullTitle });
+        sendFirebaseNotification({
+          userId: row.user_id,
+          title: fullTitle,
+          body: message,
+          category: 'HOTEL_MESSAGE',
+          data: { hotelId },
+        }).catch(() => {});
+      }
+
+      await logAudit({
+        userId: req.user!.id,
+        action: 'HOTEL_GUEST_NOTIFICATION_SENT',
+        entityType: 'HOTEL',
+        entityId: hotelId,
+        status: 'SUCCESS',
+        ...reqMeta(req),
+        metadata: { recipientCount: guestRes.rows.length, singleGuest: Boolean(guestUserId) },
+      });
+
+      res.json({ ok: true, notifiedCount: guestRes.rows.length, hotelName: hotel.name });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 hotelsRouter.get('/my-bookings', requireAuth, async (req, res, next) => {
   try {
     const rows = await db.query(

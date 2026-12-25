@@ -512,6 +512,51 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
 
     const ownerPortal = await owner.request<{ walletBalancePaise: number }>('GET', '/api/hotels/partner/my-hotels');
     assert.equal(ownerPortal.data.walletBalancePaise, confirmed.data.ownerPayoutPaise);
+
+    // 6. Hotel Owner cannot manually add money (withdraw only!)
+    const blockAdd = await owner.request('POST', '/api/payments/create-order', {
+      amountInr: 1000,
+      method: 'UPI',
+      idempotencyKey: 'owner-should-fail-001',
+    });
+    assert.equal(blockAdd.status, 403);
+
+    // 7. Hotel Owner withdraws ₹500 from earned balance
+    const wd = await owner.request<{ ok: boolean; newBalancePaise: number }>('POST', '/api/wallet/withdraw', {
+      amountInr: 500,
+      payoutDestination: 'backpacker@upi',
+      idempotencyKey: 'wd-test-001',
+    });
+    assert.equal(wd.status, 201);
+    assert.equal(wd.data.newBalancePaise, confirmed.data.ownerPayoutPaise - 50_000);
+
+    // 8. Hotel Owner scans QR to CHECK_OUT guest
+    const outRes = await owner.request<{ valid: boolean; pass: { stay_status: string } }>('POST', '/api/checkin/scan', {
+      qrPayload: qr,
+      action: 'CHECK_OUT',
+    });
+    assert.equal(outRes.data.valid, true);
+    assert.equal(outRes.data.pass.stay_status, 'CHECKED_OUT');
+
+    // 9. Other hotel admin CANNOT notify this hotel's guests; real owner CAN
+    const blockNotify = await otherOwner.request('POST', '/api/hotels/partner/notify-guests', {
+      hotelId: created.data.hotel.id,
+      title: 'Fake Alert',
+      message: 'Should be blocked by ownership check.',
+    });
+    assert.equal(blockNotify.status, 403);
+
+    const okNotify = await owner.request<{ ok: boolean; notifiedCount: number }>(
+      'POST',
+      '/api/hotels/partner/notify-guests',
+      {
+        hotelId: created.data.hotel.id,
+        title: 'Breakfast Ready',
+        message: 'Complimentary breakfast is served from 8 AM to 10 AM.',
+      }
+    );
+    assert.equal(okNotify.status, 200);
+    assert.equal(okNotify.data.notifiedCount, 1);
   });
 
   it('Tour Operator signup creates initial tour and displays client booking requests', async () => {

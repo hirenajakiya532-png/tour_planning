@@ -1,10 +1,77 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import PDFDocument from 'pdfkit';
-import { db } from '../db/client.js';
-import { requireAuth } from '../middleware/auth.js';
-import { ensureWallet } from '../services/wallet.service.js';
+import { db, withTransaction } from '../db/client.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { validateBody } from '../middleware/validate.js';
+import { debitWalletTx, ensureWallet, SYSTEM_ACCOUNTS } from '../services/wallet.service.js';
+import { logAudit, reqMeta } from '../services/audit.service.js';
+import { generateCode } from '../utils/crypto.js';
 
 export const walletRouter = Router();
+
+const withdrawSchema = z.object({
+  amountInr: z.number().min(100, 'Minimum withdrawal is ₹100').max(500_000),
+  payoutDestination: z.string().trim().min(4, 'Enter a valid UPI ID or bank account reference').max(120),
+  idempotencyKey: z.string().min(8).max(120).optional(),
+});
+
+walletRouter.post(
+  '/withdraw',
+  requireRole('HOTEL_ADMIN', 'TOUR_OPERATOR', 'SUPER_ADMIN'),
+  validateBody(withdrawSchema),
+  async (req, res, next) => {
+    try {
+      const { amountInr, payoutDestination, idempotencyKey } = req.body;
+      const amountPaise = Math.round(amountInr * 100);
+      const masked =
+        payoutDestination.length > 4
+          ? `${'*'.repeat(Math.min(6, payoutDestination.length - 4))}${payoutDestination.slice(-4)}`
+          : payoutDestination;
+      const refCode = generateCode('WD');
+      const meta = reqMeta(req);
+
+      const out = await withTransaction(async (tx) => {
+        const debit = await debitWalletTx(tx, {
+          userId: req.user!.id,
+          amountPaise,
+          destinationAccount: SYSTEM_ACCOUNTS.WITHDRAWAL_CLEARING,
+          category: 'PARTNER_WITHDRAWAL',
+          referenceType: 'WITHDRAWAL',
+          referenceId: refCode,
+          description: `Wallet withdrawal ${refCode} to ${masked}`,
+          idempotencyKey: idempotencyKey ? `wd:${idempotencyKey}` : undefined,
+        });
+
+        await logAudit(
+          {
+            userId: req.user!.id,
+            action: 'PARTNER_WALLET_WITHDRAWAL',
+            entityType: 'WALLET',
+            entityId: refCode,
+            status: 'SUCCESS',
+            ...meta,
+            metadata: { amountPaise, destinationMasked: masked },
+          },
+          tx
+        );
+
+        return {
+          ok: true,
+          withdrawalCode: refCode,
+          amountPaise,
+          newBalancePaise: debit.balancePaise,
+          mode: 'sandbox-recorded',
+          message: `Withdrawal ${refCode} of ₹${amountInr.toLocaleString('en-IN')} recorded (test mode — live bank transfer requires RazorpayX payout keys).`,
+        };
+      });
+
+      res.status(201).json(out);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 function fmtRs(paise: number | string | null | undefined): string {
   const num = Number(paise || 0) / 100;

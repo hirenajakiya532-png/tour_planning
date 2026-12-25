@@ -15,7 +15,7 @@ import {
 import { creditWalletTx } from '../services/wallet.service.js';
 import { logAudit, reqMeta } from '../services/audit.service.js';
 import { sendFirebaseNotification } from '../services/firebase.service.js';
-import { BadRequestError, ConflictError, NotFoundError } from '../utils/errors.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js';
 
 export const paymentsRouter = Router();
 
@@ -42,6 +42,12 @@ paymentsRouter.post(
   validateBody(createOrderSchema),
   async (req, res, next) => {
     try {
+      // Partner wallets (hotels/hostels & tour operators) earn from guest QR check-ins and withdraw only.
+      if (['HOTEL_ADMIN', 'TOUR_OPERATOR'].includes(req.user!.role)) {
+        throw new ForbiddenError(
+          'Partner wallets receive payouts from confirmed guest QR bookings and support withdrawals only.'
+        );
+      }
       const { amountInr, method, idempotencyKey } = req.body;
       const amountPaise = Math.round(amountInr * 100);
       const meta = reqMeta(req);

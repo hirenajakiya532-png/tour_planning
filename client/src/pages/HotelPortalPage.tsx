@@ -18,12 +18,14 @@ import {
   ImagePlus,
   Phone,
   Mail,
+  Bell,
+  Send,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDate, formatInrFromPaise, statusBadgeClass } from '../lib/utils';
 
-type Tab = 'properties' | 'scanner';
+type Tab = 'properties' | 'scanner' | 'notify';
 
 interface BarcodeDetectorLike {
   detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
@@ -67,10 +69,17 @@ export function HotelPortalPage() {
     Record<string, { itemName: string; category: string; priceInr: string; isVeg: boolean; imageUrl: string }>
   >({});
 
-  // QR Scanner State
+  // QR Scanner State (both CHECK_IN and CHECK_OUT via Camera!)
   const [qrInput, setQrInput] = useState('');
+  const [scanMode, setScanMode] = useState<'CHECK_IN' | 'CHECK_OUT'>('CHECK_IN');
   const [notes, setNotes] = useState('');
   const [scanResult, setScanResult] = useState<Record<string, unknown> | null>(null);
+
+  // Guest Notification State (Hotel Clients ONLY)
+  const [notifyHotelId, setNotifyHotelId] = useState('');
+  const [notifyGuestId, setNotifyGuestId] = useState('');
+  const [notifyTitle, setNotifyTitle] = useState('');
+  const [notifyMessage, setNotifyMessage] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -156,6 +165,22 @@ export function HotelPortalPage() {
       qc.invalidateQueries({ queryKey: ['partner-hotels'] });
       notify('Menu item removed', 'info');
     },
+  });
+
+  const sendGuestAlert = useMutation({
+    mutationFn: () =>
+      api.post<{ notifiedCount: number; hotelName: string }>('/hotels/partner/notify-guests', {
+        hotelId: notifyHotelId || hotels[0]?.id,
+        title: notifyTitle.trim(),
+        message: notifyMessage.trim(),
+        guestUserId: notifyGuestId || undefined,
+      }),
+    onSuccess: (res) => {
+      setNotifyTitle('');
+      setNotifyMessage('');
+      notify(`Notification sent to ${res.notifiedCount} guest(s) of ${res.hotelName}!`, 'success');
+    },
+    onError: (e) => notify(e instanceof ApiError ? e.message : 'Failed to notify guests', 'warning'),
   });
 
   const scanQr = useMutation({
@@ -287,8 +312,17 @@ export function HotelPortalPage() {
           >
             <Building2 className="h-4 w-4" /> My Hotel & Menu
           </button>
+          <button
+            onClick={() => {
+              stopCamera();
+              setTab('notify');
+            }}
+            className={tab === 'notify' ? 'btn-primary !py-2' : 'btn-secondary !py-2'}
+          >
+            <Bell className="h-4 w-4" /> Notify Guests
+          </button>
           <button onClick={() => setTab('scanner')} className={tab === 'scanner' ? 'btn-accent !py-2' : 'btn-secondary !py-2'}>
-            <ScanLine className="h-4 w-4" /> Scan QR & Receive Pay
+            <ScanLine className="h-4 w-4" /> Scan In / Out
           </button>
         </div>
       </div>
@@ -521,12 +555,26 @@ export function HotelPortalPage() {
                       <button
                         onClick={() => {
                           setQrInput(String(b.qr_payload));
+                          setScanMode('CHECK_IN');
                           setScanResult(null);
                           setTab('scanner');
                         }}
                         className="btn-accent !py-1.5 !px-3 !text-xs"
                       >
-                        <ScanLine className="h-3.5 w-3.5" /> Scan QR & Get Paid
+                        <ScanLine className="h-3.5 w-3.5" /> Scan Check-In
+                      </button>
+                    )}
+                    {Boolean(b.qr_payload) && b.stay_status === 'CHECKED_IN' && (
+                      <button
+                        onClick={() => {
+                          setQrInput(String(b.qr_payload));
+                          setScanMode('CHECK_OUT');
+                          setScanResult(null);
+                          setTab('scanner');
+                        }}
+                        className="btn-primary !py-1.5 !px-3 !text-xs"
+                      >
+                        <ScanLine className="h-3.5 w-3.5" /> Scan Check-Out
                       </button>
                     )}
                   </div>
@@ -540,12 +588,89 @@ export function HotelPortalPage() {
         </div>
       )}
 
+      {tab === 'notify' && (
+        <div className="mt-8 mx-auto max-w-2xl card-surface p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <Bell className="h-5 w-5 text-orange-500" />
+            <h2 className="font-display text-xl font-bold text-navy-900 dark:text-white">
+              Send Notification to Your Hotel Guests Only
+            </h2>
+          </div>
+          <p className="text-xs text-slate-500">
+            Messages are delivered exclusively to guests who booked your selected hotel/hostel (saved in-app + Firebase push).
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-semibold text-slate-500">Select Your Hotel / Hostel</label>
+              <select
+                value={notifyHotelId || hotels[0]?.id || ''}
+                onChange={(e) => {
+                  setNotifyHotelId(e.target.value);
+                  setNotifyGuestId('');
+                }}
+                className="input-field mt-1 text-xs"
+              >
+                {hotels.map((h) => (
+                  <option key={h.id} value={h.id}>{h.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-500">Recipient</label>
+              <select
+                value={notifyGuestId}
+                onChange={(e) => setNotifyGuestId(e.target.value)}
+                className="input-field mt-1 text-xs"
+              >
+                <option value="">All Guests of This Hotel</option>
+                {Array.from(
+                  new Map(
+                    bookings
+                      .filter((b) => b.hotel_id === (notifyHotelId || hotels[0]?.id))
+                      .map((b) => [String(b.user_id), String(b.guest_name)])
+                  ).entries()
+                ).map(([uid, gname]) => (
+                  <option key={uid} value={uid}>{gname}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-slate-500">Notification Title</label>
+            <input
+              value={notifyTitle}
+              onChange={(e) => setNotifyTitle(e.target.value)}
+              placeholder="e.g. Check-in desk open / Dinner menu ready"
+              className="input-field mt-1 text-sm"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-semibold text-slate-500">Message</label>
+            <textarea
+              rows={3}
+              value={notifyMessage}
+              onChange={(e) => setNotifyMessage(e.target.value)}
+              placeholder="Write your update for your hotel guests..."
+              className="input-field mt-1 text-sm"
+            />
+          </div>
+          <button
+            onClick={() => sendGuestAlert.mutate()}
+            disabled={sendGuestAlert.isPending || !notifyTitle.trim() || !notifyMessage.trim() || hotels.length === 0}
+            className="btn-accent w-full"
+          >
+            <Send className="h-4 w-4" />
+            {sendGuestAlert.isPending ? 'Sending...' : 'Send Notification to Hotel Guests'}
+          </button>
+        </div>
+      )}
+
       {tab === 'scanner' && (
         <div className="mt-8 grid gap-6 lg:grid-cols-12">
           <div className="lg:col-span-6 card-surface p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white flex items-center gap-2">
-                <Camera className="h-5 w-5 text-sky-500" /> Scan Guest QR Code
+                <Camera className="h-5 w-5 text-sky-500" /> Guest QR Camera ({scanMode === 'CHECK_IN' ? 'Check-In' : 'Check-Out'})
               </h2>
               {cameraActive ? (
                 <button onClick={stopCamera} className="btn-secondary !py-1.5 !px-3 !text-xs text-rose-600">
@@ -556,6 +681,31 @@ export function HotelPortalPage() {
                   <Camera className="h-3.5 w-3.5" /> Open Camera
                 </button>
               )}
+            </div>
+            {/* Check-In / Check-Out Camera Mode Toggle */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setScanMode('CHECK_IN')}
+                className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  scanMode === 'CHECK_IN'
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                    : 'border-slate-200 text-slate-500 dark:border-navy-700'
+                }`}
+              >
+                Check-In Mode (Credit Wallet)
+              </button>
+              <button
+                type="button"
+                onClick={() => setScanMode('CHECK_OUT')}
+                className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  scanMode === 'CHECK_OUT'
+                    ? 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300'
+                    : 'border-slate-200 text-slate-500 dark:border-navy-700'
+                }`}
+              >
+                Check-Out Mode (Complete Stay)
+              </button>
             </div>
             {cameraActive && (
               <div className="overflow-hidden rounded-2xl border-2 border-sky-500 bg-black">
@@ -584,11 +734,8 @@ export function HotelPortalPage() {
               <button onClick={() => scanQr.mutate('VERIFY')} disabled={!qrInput.trim() || scanQr.isPending} className="btn-secondary !text-xs">
                 Verify
               </button>
-              <button onClick={() => scanQr.mutate('CHECK_IN')} disabled={!qrInput.trim() || scanQr.isPending} className="btn-primary !text-xs">
-                Confirm & Credit Wallet
-              </button>
-              <button onClick={() => scanQr.mutate('CHECK_OUT')} disabled={!qrInput.trim() || scanQr.isPending} className="btn-accent !text-xs">
-                Check Out
+              <button onClick={() => scanQr.mutate(scanMode)} disabled={!qrInput.trim() || scanQr.isPending} className="btn-accent !text-xs col-span-2">
+                {scanMode === 'CHECK_IN' ? 'Confirm Check-In & Credit Wallet' : 'Confirm Check-Out'}
               </button>
             </div>
           </div>

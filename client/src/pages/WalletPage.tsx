@@ -11,7 +11,11 @@ export function WalletPage() {
   const qc = useQueryClient();
   const [amountInr, setAmountInr] = useState('5000');
   const [method, setMethod] = useState<'UPI' | 'CARD' | 'NETBANKING'>('UPI');
+  const [withdrawAmount, setWithdrawAmount] = useState('1000');
+  const [payoutDestination, setPayoutDestination] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const isPartnerWallet = Boolean(user && ['HOTEL_ADMIN', 'TOUR_OPERATOR'].includes(user.role));
 
   const walletQ = useQuery({
     queryKey: ['wallet'],
@@ -28,6 +32,21 @@ export function WalletPage() {
   const configQ = useQuery({
     queryKey: ['payment-config'],
     queryFn: () => api.get<{ mode: string; notice: string }>('/payments/config'),
+  });
+
+  const withdrawMutation = useMutation({
+    mutationFn: () =>
+      api.post<{ message: string; newBalancePaise: number }>('/wallet/withdraw', {
+        amountInr: Number(withdrawAmount),
+        payoutDestination: payoutDestination.trim(),
+        idempotencyKey: generateIdempotencyKey('wd'),
+      }),
+    onSuccess: (res) => {
+      setPayoutDestination('');
+      qc.invalidateQueries({ queryKey: ['wallet'] });
+      notify(res.message, 'success');
+    },
+    onError: (e) => notify(e instanceof ApiError ? e.message : 'Withdrawal failed', 'warning'),
   });
 
   const topUpMutation = useMutation({
@@ -102,7 +121,11 @@ export function WalletPage() {
       {configQ.data?.mode === 'sandbox' && (
         <div className="mt-5 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-          <span>Payment gateway is currently in <strong>Test Mode</strong> — no real money is charged.</span>
+          <span>
+            {isPartnerWallet
+              ? 'Payouts are credited automatically when you confirm guest QR codes. Withdrawals are currently recorded in Test Mode (no live bank transfer).'
+              : <>Payment gateway is currently in <strong>Test Mode</strong> — no real money is charged.</>}
+          </span>
         </div>
       )}
 
@@ -111,58 +134,106 @@ export function WalletPage() {
         <div className="lg:col-span-5 rounded-3xl bg-gradient-to-br from-navy-900 via-navy-800 to-sky-700 p-7 text-white shadow-premium flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-sky-200">Available Balance</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-sky-200">
+                {isPartnerWallet ? 'Earned Payout Balance' : 'Available Balance'}
+              </span>
               <ShieldCheck className="h-5 w-5 text-emerald-300" />
             </div>
             <div className="mt-3 font-display text-4xl font-extrabold tracking-tight">
               {formatInrFromPaise(wallet?.balance_paise)}
             </div>
             <p className="mt-1 text-xs text-sky-100/80">
-              Currency: INR · Instant refunds & GST receipts
+              {isPartnerWallet
+                ? 'Currency: INR · Received from verified guest QR bookings'
+                : 'Currency: INR · Instant refunds & GST receipts'}
             </p>
           </div>
-          <div className="mt-6 grid grid-cols-3 gap-2 text-xs">
-            {['1000', '5000', '10000'].map((preset) => (
-              <button
-                key={preset}
-                type="button"
-                onClick={() => setAmountInr(preset)}
-                className={`rounded-xl py-2 font-bold border transition ${
-                  amountInr === preset ? 'bg-orange-500 border-orange-400 text-white' : 'border-white/25 bg-white/10 hover:bg-white/20'
-                }`}
-              >
-                +₹{Number(preset).toLocaleString('en-IN')}
-              </button>
-            ))}
-          </div>
+          {!isPartnerWallet && (
+            <div className="mt-6 grid grid-cols-3 gap-2 text-xs">
+              {['1000', '5000', '10000'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setAmountInr(preset)}
+                  className={`rounded-xl py-2 font-bold border transition ${
+                    amountInr === preset ? 'bg-orange-500 border-orange-400 text-white' : 'border-white/25 bg-white/10 hover:bg-white/20'
+                  }`}
+                >
+                  +₹{Number(preset).toLocaleString('en-IN')}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Add Money Panel */}
-        <div className="lg:col-span-7 card-surface p-6">
-          <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white flex items-center gap-2">
-            <Plus className="h-5 w-5 text-orange-500" /> Add Money (Razorpay {configQ.data?.mode === 'live' ? 'Live' : 'Sandbox'})
-          </h2>
-          <p className="mt-1 text-xs text-slate-500">Zero raw card details are ever stored on TOURIFY servers.</p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className="text-xs font-semibold text-slate-500">Amount (₹100 – ₹5,00,000)</label>
-              <input type="number" min={100} max={500000} value={amountInr} onChange={(e) => setAmountInr(e.target.value)} className="input-field mt-1" />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-slate-500">Payment Method</label>
-              <select value={method} onChange={(e) => setMethod(e.target.value as typeof method)} className="input-field mt-1">
-                <option value="UPI">UPI (GPay / PhonePe / BHIM)</option>
-                <option value="CARD">Debit / Credit Card</option>
-                <option value="NETBANKING">Net Banking</option>
-              </select>
-            </div>
-            <div className="flex items-end">
-              <button onClick={() => topUpMutation.mutate()} disabled={busy} className="btn-accent w-full">
-                {busy ? 'Verifying...' : `Add ₹${Number(amountInr || 0).toLocaleString('en-IN')}`}
-              </button>
+        {/* Partner: WITHDRAW ONLY | Traveler: ADD MONEY */}
+        {isPartnerWallet ? (
+          <div className="lg:col-span-7 card-surface p-6">
+            <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white flex items-center gap-2">
+              <ArrowUpRight className="h-5 w-5 text-orange-500" /> Withdraw Earnings to Bank / UPI
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Partner wallets cannot manually add funds — earnings are added automatically when guests check in via QR.
+            </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-500">Amount (₹)</label>
+                <input
+                  type="number"
+                  min={100}
+                  max={Math.max(100, Math.floor((wallet?.balance_paise || 0) / 100))}
+                  value={withdrawAmount}
+                  onChange={(e) => setWithdrawAmount(e.target.value)}
+                  className="input-field mt-1"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-500">UPI ID / Bank Account</label>
+                <input
+                  value={payoutDestination}
+                  onChange={(e) => setPayoutDestination(e.target.value)}
+                  placeholder="yourhostel@upi"
+                  className="input-field mt-1 font-mono text-xs"
+                />
+              </div>
+              <div className="flex items-end">
+                <button
+                  onClick={() => withdrawMutation.mutate()}
+                  disabled={withdrawMutation.isPending || !payoutDestination.trim() || Number(withdrawAmount) < 100}
+                  className="btn-accent w-full"
+                >
+                  {withdrawMutation.isPending ? 'Processing...' : 'Withdraw'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="lg:col-span-7 card-surface p-6">
+            <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white flex items-center gap-2">
+              <Plus className="h-5 w-5 text-orange-500" /> Add Money (Razorpay {configQ.data?.mode === 'live' ? 'Live' : 'Sandbox'})
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">Zero raw card details are ever stored on TOURIFY servers.</p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              <div>
+                <label className="text-xs font-semibold text-slate-500">Amount (₹100 – ₹5,00,000)</label>
+                <input type="number" min={100} max={500000} value={amountInr} onChange={(e) => setAmountInr(e.target.value)} className="input-field mt-1" />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-500">Payment Method</label>
+                <select value={method} onChange={(e) => setMethod(e.target.value as typeof method)} className="input-field mt-1">
+                  <option value="UPI">UPI (GPay / PhonePe / BHIM)</option>
+                  <option value="CARD">Debit / Credit Card</option>
+                  <option value="NETBANKING">Net Banking</option>
+                </select>
+              </div>
+              <div className="flex items-end">
+                <button onClick={() => topUpMutation.mutate()} disabled={busy} className="btn-accent w-full">
+                  {busy ? 'Verifying...' : `Add ₹${Number(amountInr || 0).toLocaleString('en-IN')}`}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Double-Entry Ledger Table */}

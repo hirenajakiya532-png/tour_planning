@@ -8,6 +8,7 @@ export const SYSTEM_ACCOUNTS = {
   CLEARING: 'SYSTEM_RAZORPAY_CLEARING',
   REVENUE: 'SYSTEM_PLATFORM_REVENUE',
   REFUND_POOL: 'SYSTEM_REFUND_POOL',
+  WITHDRAWAL_CLEARING: 'SYSTEM_PAYOUT_WITHDRAWAL',
 } as const;
 
 export async function ensureWallet(userId: string, executor: DbExecutor = db) {
