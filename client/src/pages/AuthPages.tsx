@@ -89,6 +89,19 @@ export function LoginPage() {
   );
 }
 
+const NAME_REGEX = /^[A-Za-z\s]+$/;
+const PHONE_REGEX = /^\d{10}$/;
+
+function getPasswordChecks(pw: string) {
+  return [
+    { label: 'At least 8 characters', ok: pw.length >= 8 },
+    { label: 'One uppercase letter (A-Z)', ok: /[A-Z]/.test(pw) },
+    { label: 'One lowercase letter (a-z)', ok: /[a-z]/.test(pw) },
+    { label: 'One number (0-9)', ok: /[0-9]/.test(pw) },
+    { label: 'One symbol (!@#$%...)', ok: /[^A-Za-z0-9]/.test(pw) },
+  ];
+}
+
 export function RegisterPage() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -100,15 +113,32 @@ export function RegisterPage() {
   const { refreshUser, notify } = useAuth();
   const navigate = useNavigate();
 
+  const pwChecks = getPasswordChecks(password);
+  const pwValid = pwChecks.every((c) => c.ok);
+  const nameValid = fullName.trim().length >= 2 && NAME_REGEX.test(fullName.trim());
+  const phoneValid = PHONE_REGEX.test(phone);
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (!nameValid) {
+      setError('Full name must contain letters only (minimum 2 characters).');
+      return;
+    }
+    if (!phoneValid) {
+      setError('Mobile number must be exactly 10 digits.');
+      return;
+    }
+    if (!pwValid) {
+      setError('Password must be 8+ characters with an uppercase letter, lowercase letter, number, and symbol.');
+      return;
+    }
     setBusy(true);
     try {
       const res = await api.post<{ devEmailVerificationToken?: string }>('/auth/register', {
-        fullName,
+        fullName: fullName.trim(),
         email,
-        phone: phone || undefined,
+        phone,
         password,
       });
       await refreshUser();
@@ -157,22 +187,71 @@ export function RegisterPage() {
               </div>
             )}
             <div>
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Full Name</label>
-              <input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="input-field mt-1" />
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Full Name (letters only)</label>
+              <input
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
+                pattern="[A-Za-z\s]{2,120}"
+                title="Only letters and spaces are allowed"
+                className="input-field mt-1"
+                placeholder="e.g. Ananya Kapoor"
+              />
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Email</label>
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input-field mt-1" />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Phone (optional)</label>
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} className="input-field mt-1" placeholder="+91 98765 43210" />
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="input-field mt-1"
+                placeholder="you@example.com"
+              />
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Password (8+ chars, upper, lower & number)
+                Mobile Number (10 digits)
               </label>
-              <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} className="input-field mt-1" />
+              <input
+                type="tel"
+                inputMode="numeric"
+                required
+                maxLength={10}
+                value={phone}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                pattern="\d{10}"
+                title="Enter exactly 10 digits"
+                className="input-field mt-1 font-mono"
+                placeholder="9876543210"
+              />
+              {phone.length > 0 && phone.length < 10 && (
+                <p className="mt-1 text-[11px] text-amber-600">{10 - phone.length} more digit(s) required</p>
+              )}
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Password</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input-field mt-1"
+                placeholder="Create a strong password"
+              />
+              <ul className="mt-2 grid grid-cols-1 gap-1 text-[11px]">
+                {pwChecks.map((c) => (
+                  <li
+                    key={c.label}
+                    className={`flex items-center gap-1.5 ${
+                      c.ok ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-slate-400'
+                    }`}
+                  >
+                    <span>{c.ok ? '✓' : '○'}</span> {c.label}
+                  </li>
+                ))}
+              </ul>
             </div>
             <button disabled={busy} className="btn-accent w-full !py-3">
               {busy ? 'Creating...' : 'Create Account'}

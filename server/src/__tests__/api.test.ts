@@ -117,13 +117,23 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     const client = new TestClient(baseUrl);
     await client.ensureCsrf();
 
+    // Strict validation rejects digits in name, non-10-digit phone, or password without symbol
+    const badInput = await client.request('POST', '/api/auth/register', {
+      fullName: 'Test123',
+      email: 'bad@example.com',
+      phone: '12345',
+      password: 'WeakPassword1',
+    });
+    assert.equal(badInput.status, 400);
+
     const reg = await client.request<{ user: { email: string }; devEmailVerificationToken: string }>(
       'POST',
       '/api/auth/register',
       {
         fullName: 'Test Explorer',
         email: 'explorer.test@example.com',
-        password: 'StrongPassword1',
+        phone: '9876543210',
+        password: 'StrongPassword#1',
       }
     );
     assert.equal(reg.status, 201);
@@ -151,14 +161,15 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     await client.request('POST', '/api/auth/register', {
       fullName: 'Lockout Test',
       email: 'lockout@example.com',
-      password: 'ValidPassword9',
+      phone: '9123456789',
+      password: 'ValidPassword#9',
     });
     await client.request('POST', '/api/auth/logout');
 
     for (let i = 0; i < 5; i++) {
       const bad = await client.request('POST', '/api/auth/login', {
         email: 'lockout@example.com',
-        password: 'WrongPassword1',
+        password: 'WrongPassword#1',
       });
       assert.equal(bad.status, 401);
     }
@@ -166,7 +177,7 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     // Even valid password must now be rejected due to active lockout
     const locked = await client.request('POST', '/api/auth/login', {
       email: 'lockout@example.com',
-      password: 'ValidPassword9',
+      password: 'ValidPassword#9',
     });
     assert.equal(locked.status, 401);
     assert.match(JSON.stringify(locked.data), /locked/i);

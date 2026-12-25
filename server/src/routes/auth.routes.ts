@@ -18,17 +18,28 @@ const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 15;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+const passwordPolicy = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(128)
+  .regex(/[A-Z]/, 'Password must include at least one uppercase letter')
+  .regex(/[a-z]/, 'Password must include at least one lowercase letter')
+  .regex(/[0-9]/, 'Password must include at least one number')
+  .regex(/[^A-Za-z0-9]/, 'Password must include at least one symbol');
+
 const registerSchema = z.object({
-  fullName: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().max(255).toLowerCase(),
-  phone: z.string().trim().min(7).max(20).optional(),
-  password: z
+  fullName: z
     .string()
-    .min(8, 'Password must be at least 8 characters')
-    .max(128)
-    .regex(/[A-Z]/, 'Password must include an uppercase letter')
-    .regex(/[a-z]/, 'Password must include a lowercase letter')
-    .regex(/[0-9]/, 'Password must include a number'),
+    .trim()
+    .min(2, 'Name must be at least 2 characters')
+    .max(120)
+    .regex(/^[A-Za-z\s]+$/, 'Name can only contain letters and spaces'),
+  email: z.string().trim().email().max(255).toLowerCase(),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, 'Mobile number must be exactly 10 digits'),
+  password: passwordPolicy,
 });
 
 const loginSchema = z.object({
@@ -47,13 +58,7 @@ const forgotSchema = z.object({
 
 const resetSchema = z.object({
   token: z.string().min(16),
-  newPassword: z
-    .string()
-    .min(8)
-    .max(128)
-    .regex(/[A-Z]/)
-    .regex(/[a-z]/)
-    .regex(/[0-9]/),
+  newPassword: passwordPolicy,
 });
 
 function setSessionCookie(res: import('express').Response, rawToken: string) {
