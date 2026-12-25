@@ -111,11 +111,11 @@ export function ToursPage() {
             Curated Tour Packages
           </h1>
         </div>
-        <div className="flex flex-wrap gap-2 items-center">
-          <input type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} className="input-field text-xs w-40" />
-          <input type="number" min={1} max={10} value={travelers} onChange={(e) => setTravelers(Number(e.target.value))} className="input-field text-xs w-24" placeholder="Guests" />
+        <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
+          <input type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} className="input-field text-xs flex-1 min-w-[140px] sm:flex-none sm:w-40" />
+          <input type="number" min={1} max={10} value={travelers} onChange={(e) => setTravelers(Number(e.target.value))} className="input-field text-xs w-20 sm:w-24" placeholder="Guests" />
           {canCreate && (
-            <button onClick={() => setShowCreate((s) => !s)} className={showCreate ? 'btn-secondary !py-2' : 'btn-primary !py-2'}>
+            <button onClick={() => setShowCreate((s) => !s)} className={showCreate ? 'btn-secondary !py-2 w-full sm:w-auto' : 'btn-primary !py-2 w-full sm:w-auto'}>
               {showCreate ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
               {showCreate ? 'Close Form' : 'Add Tour Package'}
             </button>
@@ -234,28 +234,28 @@ export function ToursPage() {
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-navy-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-navy-800 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="text-[11px] text-slate-400">Per traveler (+ 5% GST)</div>
                   <div className="font-display text-2xl font-extrabold text-navy-900 dark:text-white">
                     {formatInrFromPaise(t.price_paise)}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setReviewTour(t)}
-                    className="btn-secondary !py-2 !px-3 text-xs"
+                    className="btn-secondary !py-2 !px-3 text-xs flex-1 sm:flex-none"
                   >
                     <MessageSquare className="h-3.5 w-3.5 text-orange-500" />
                     Reviews{typeof t.review_count === 'number' && t.review_count > 0 ? ` (${t.review_count})` : ''}
                   </button>
                   {user ? (
-                    <button onClick={() => bookTour.mutate(t.id)} disabled={bookTour.isPending} className="btn-accent">
+                    <button onClick={() => bookTour.mutate(t.id)} disabled={bookTour.isPending} className="btn-accent flex-1 sm:flex-none">
                       Book Tour ({travelers})
                     </button>
                   ) : (
-                    <Link to="/login" className="btn-primary">Sign in to Book</Link>
+                    <Link to="/login" className="btn-primary flex-1 sm:flex-none">Sign in to Book</Link>
                   )}
                 </div>
               </div>

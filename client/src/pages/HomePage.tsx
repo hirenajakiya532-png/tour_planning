@@ -120,19 +120,19 @@ export function HomePage() {
         />
         <div className="absolute inset-0 bg-gradient-to-br from-navy-950 via-navy-900/90 to-sky-900/60" />
 
-        <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 sm:py-28 lg:px-8">
+        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-24 lg:px-8 lg:py-28">
           <div className="max-w-3xl animate-fade-up">
-            <span className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/15 px-4 py-1.5 text-xs font-semibold text-sky-200 backdrop-blur-sm">
-              <Sparkles className="h-3.5 w-3.5 text-orange-400" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/15 px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-sky-200 backdrop-blur-sm">
+              <Sparkles className="h-3.5 w-3.5 text-orange-400 shrink-0" />
               All-in-One Smart Travel Platform
             </span>
-            <h1 className="mt-6 font-display text-4xl font-extrabold tracking-tight sm:text-6xl leading-[1.1]">
+            <h1 className="mt-5 font-display text-3xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl leading-[1.12]">
               Plan, Book & Unlock Every Journey with{' '}
               <span className="bg-gradient-to-r from-sky-300 to-orange-400 bg-clip-text text-transparent">
                 TOURIFY
               </span>
             </h1>
-            <p className="mt-5 text-lg text-slate-200/90 leading-relaxed max-w-2xl">
+            <p className="mt-4 text-base sm:text-lg text-slate-200/90 leading-relaxed max-w-2xl">
               Discover curated destinations, build interactive map itineraries, book verified stays,
               reserve top dining, and travel smoothly with instant digital QR passes and your TOURIFY wallet.
             </p>
@@ -141,7 +141,7 @@ export function HomePage() {
           {/* Floating Search Bar */}
           <form
             onSubmit={handleSearch}
-            className="mt-10 grid gap-3 rounded-2xl border border-white/15 bg-white/95 p-3 shadow-premium backdrop-blur-md sm:grid-cols-4 dark:bg-navy-900/95"
+            className="mt-8 sm:mt-10 grid gap-2.5 sm:gap-3 rounded-2xl border border-white/15 bg-white/95 p-2.5 sm:p-3 shadow-premium backdrop-blur-md sm:grid-cols-4 dark:bg-navy-900/95"
           >
             <div className="relative sm:col-span-2">
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -171,25 +171,25 @@ export function HomePage() {
           </form>
 
           {/* Trust Metrics */}
-          <div className="mt-8 flex flex-wrap gap-6 text-sm text-sky-100/90">
-            <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-400" /> Verified Stays & Instant Booking</span>
-            <span className="flex items-center gap-2"><QrCode className="h-4 w-4 text-sky-300" /> Instant Digital QR Passes</span>
-            <span className="flex items-center gap-2"><Wallet className="h-4 w-4 text-orange-400" /> Secure Digital Wallet</span>
-            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400" /> GST Invoices & Easy Refunds</span>
+          <div className="mt-6 sm:mt-8 flex flex-wrap gap-x-5 gap-y-2.5 text-xs sm:text-sm text-sky-100/90">
+            <span className="flex items-center gap-1.5 sm:gap-2"><ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" /> Verified Stays & Instant Booking</span>
+            <span className="flex items-center gap-1.5 sm:gap-2"><QrCode className="h-4 w-4 text-sky-300 shrink-0" /> Instant Digital QR Passes</span>
+            <span className="flex items-center gap-1.5 sm:gap-2"><Wallet className="h-4 w-4 text-orange-400 shrink-0" /> Secure Digital Wallet</span>
+            <span className="flex items-center gap-1.5 sm:gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" /> GST Invoices & Easy Refunds</span>
           </div>
         </div>
       </section>
 
       {/* POPULAR DESTINATIONS */}
-      <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
-        <div className="flex items-end justify-between gap-4">
+      <section className="mx-auto max-w-7xl px-4 pt-12 sm:pt-16 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-orange-500">Top Picks</span>
-            <h2 className="mt-1 font-display text-3xl font-extrabold text-navy-900 dark:text-white">
+            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white">
               Popular Destinations
             </h2>
           </div>
-          <Link to="/destinations" className="btn-secondary !py-2">
+          <Link to="/destinations" className="btn-secondary !py-2 !text-xs sm:!text-sm shrink-0">
             View All <ArrowRight className="h-4 w-4" />
           </Link>
         </div>

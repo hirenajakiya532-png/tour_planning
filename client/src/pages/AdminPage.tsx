@@ -88,12 +88,12 @@ export function AdminPage() {
             <ShieldCheck className="h-8 w-8 text-sky-500" /> Admin Control Center
           </h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar gap-2 pb-1 w-full sm:w-auto sm:flex-wrap sm:overflow-visible">
           {(['overview', 'bookings', 'users', 'ledger', 'audit'] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wide transition ${
+              className={`shrink-0 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wide transition ${
                 tab === t ? 'bg-navy-900 text-white dark:bg-sky-500 dark:text-navy-950' : 'btn-secondary !py-2'
               }`}
             >
@@ -157,8 +157,8 @@ export function AdminPage() {
       )}
 
       {tab === 'users' && (
-        <div className="mt-6 card-surface p-6 overflow-x-auto">
-          <table className="w-full text-xs">
+        <div className="mt-6 card-surface p-4 sm:p-6 overflow-x-auto">
+          <table className="w-full min-w-[600px] text-xs">
             <thead className="border-b border-slate-200 text-left text-slate-500">
               <tr><th className="py-2 pr-3">Name</th><th className="py-2 pr-3">Email</th><th className="py-2 pr-3">Role</th><th className="py-2 pr-3">Wallet</th><th className="py-2 pr-3">Status</th><th className="py-2">Action</th></tr>
             </thead>
@@ -188,9 +188,9 @@ export function AdminPage() {
       )}
 
       {tab === 'bookings' && (
-        <div className="mt-6 card-surface p-6 overflow-x-auto">
+        <div className="mt-6 card-surface p-4 sm:p-6 overflow-x-auto">
           <h3 className="font-display font-bold mb-3">Hotel Bookings</h3>
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[560px] text-xs">
             <thead className="border-b border-slate-200 text-left text-slate-500">
               <tr><th className="py-2 pr-3">Code</th><th className="py-2 pr-3">Guest</th><th className="py-2 pr-3">Hotel</th><th className="py-2 pr-3">Total</th><th className="py-2">Status</th></tr>
             </thead>
@@ -210,9 +210,9 @@ export function AdminPage() {
       )}
 
       {tab === 'ledger' && (
-        <div className="mt-6 card-surface p-6 overflow-x-auto">
+        <div className="mt-6 card-surface p-4 sm:p-6 overflow-x-auto">
           <h3 className="font-display font-bold mb-3">Global Double-Entry Ledger (Immutable)</h3>
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[600px] text-xs">
             <thead className="border-b border-slate-200 text-left text-slate-500">
               <tr><th className="py-2 pr-3">Account</th><th className="py-2 pr-3">Type</th><th className="py-2 pr-3">Amount</th><th className="py-2 pr-3">Description</th><th className="py-2">Time</th></tr>
             </thead>
@@ -247,7 +247,7 @@ export function AdminPage() {
             </div>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[620px] text-xs">
               <thead className="border-b border-slate-200 text-left text-slate-500">
                 <tr><th className="py-2 pr-3">Action</th><th className="py-2 pr-3">Actor</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">IP</th><th className="py-2 pr-3">Hash</th><th className="py-2">Time</th></tr>
               </thead>

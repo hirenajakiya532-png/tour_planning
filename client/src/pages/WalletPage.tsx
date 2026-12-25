@@ -139,7 +139,7 @@ export function WalletPage() {
               </span>
               <ShieldCheck className="h-5 w-5 text-emerald-300" />
             </div>
-            <div className="mt-3 font-display text-4xl font-extrabold tracking-tight">
+            <div className="mt-3 font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
               {formatInrFromPaise(wallet?.balance_paise)}
             </div>
             <p className="mt-1 text-xs text-sky-100/80">
@@ -149,7 +149,7 @@ export function WalletPage() {
             </p>
           </div>
           {!isPartnerWallet && (
-            <div className="mt-6 grid grid-cols-3 gap-2 text-xs">
+            <div className="mt-6 grid grid-cols-3 gap-2 text-[11px] sm:text-xs">
               {['1000', '5000', '10000'].map((preset) => (
                 <button
                   key={preset}

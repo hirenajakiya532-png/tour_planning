@@ -250,6 +250,7 @@ export function Navbar() {
 
           <button
             onClick={() => setOpen((o) => !o)}
+            aria-label={open ? 'Close menu' : 'Open menu'}
             className="lg:hidden flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-navy-700"
           >
             {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -259,7 +260,18 @@ export function Navbar() {
 
       {/* Strict Role-Based Mobile Menu */}
       {open && (
-        <div className="lg:hidden border-t border-slate-200 bg-white px-4 pb-4 pt-2 dark:border-navy-800 dark:bg-navy-950">
+        <div className="lg:hidden max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-slate-200 bg-white px-4 pb-5 pt-3 shadow-lg dark:border-navy-800 dark:bg-navy-950">
+          {user && (
+            <div className="mb-2.5 flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 dark:bg-navy-900">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy-900 text-xs font-extrabold text-white dark:bg-sky-500 dark:text-navy-950">
+                {user.fullName.charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-navy-900 dark:text-white truncate">{user.fullName}</div>
+                <div className="text-[11px] text-slate-500 truncate">{user.email}</div>
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-1">
             {isHotelOnly ? (
               <>

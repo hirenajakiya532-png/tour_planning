@@ -95,7 +95,7 @@ export function HotelsPage() {
         </button>
 
         <div className="card-surface overflow-hidden">
-          <img src={hotel.photos?.[0]} alt={hotel.name} className="h-72 w-full object-cover" />
+          <img src={hotel.photos?.[0]} alt={hotel.name} className="h-56 sm:h-72 w-full object-cover" />
           {(hotel.photos || []).length > 1 && (
             <div className="flex gap-2 overflow-x-auto p-3 bg-slate-50 dark:bg-navy-950">
               {hotel.photos.map((p, idx) => (
@@ -276,12 +276,12 @@ export function HotelsPage() {
             Hotels & Verified Stays
           </h1>
         </div>
-        <div className="flex gap-2 w-full sm:w-auto">
+        <div className="flex flex-col gap-2 w-full sm:flex-row sm:w-auto">
           <div className="relative flex-1 sm:w-64">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search hotel or city..." className="input-field !pl-9" />
           </div>
-          <select value={sort} onChange={(e) => setSort(e.target.value)} className="input-field w-40">
+          <select value={sort} onChange={(e) => setSort(e.target.value)} className="input-field w-full sm:w-40">
             <option value="rating">Top Rated</option>
             <option value="price_asc">Price: Low → High</option>
             <option value="price_desc">Price: High → Low</option>

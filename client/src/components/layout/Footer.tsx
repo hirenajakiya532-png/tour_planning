@@ -3,9 +3,9 @@ import { Compass, ShieldCheck, Lock, QrCode, Wallet } from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className="mt-20 border-t border-slate-200 bg-navy-950 text-slate-300 dark:border-navy-800">
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-4">
+    <footer className="mt-14 sm:mt-20 border-t border-slate-200 bg-navy-950 text-slate-300 dark:border-navy-800">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-4 md:gap-10">
           <div className="md:col-span-1">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500 text-navy-950">

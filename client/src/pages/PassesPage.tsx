@@ -110,17 +110,17 @@ export function PassesPage() {
               Show these QR passes at hotel reception, attraction gates, or tour pickups for instant check-in.
             </p>
           </div>
-          <div className="grid grid-cols-3 gap-3 sm:gap-4">
-            <div className="rounded-2xl bg-white/10 px-4 py-3 backdrop-blur-sm text-center">
-              <div className="font-display text-2xl font-extrabold">{stayPasses.length + entryPasses.length}</div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            <div className="rounded-2xl bg-white/10 px-2 py-2.5 sm:px-4 sm:py-3 backdrop-blur-sm text-center">
+              <div className="font-display text-xl sm:text-2xl font-extrabold">{stayPasses.length + entryPasses.length}</div>
               <div className="text-[11px] text-sky-200">Total</div>
             </div>
-            <div className="rounded-2xl bg-emerald-500/20 px-4 py-3 backdrop-blur-sm text-center border border-emerald-400/30">
-              <div className="font-display text-2xl font-extrabold text-emerald-300">{activeCount}</div>
+            <div className="rounded-2xl bg-emerald-500/20 px-2 py-2.5 sm:px-4 sm:py-3 backdrop-blur-sm text-center border border-emerald-400/30">
+              <div className="font-display text-xl sm:text-2xl font-extrabold text-emerald-300">{activeCount}</div>
               <div className="text-[11px] text-emerald-100">Active</div>
             </div>
-            <div className="rounded-2xl bg-white/10 px-4 py-3 backdrop-blur-sm text-center">
-              <div className="font-display text-2xl font-extrabold text-orange-300">{stayPasses.length}</div>
+            <div className="rounded-2xl bg-white/10 px-2 py-2.5 sm:px-4 sm:py-3 backdrop-blur-sm text-center">
+              <div className="font-display text-xl sm:text-2xl font-extrabold text-orange-300">{stayPasses.length}</div>
               <div className="text-[11px] text-sky-200">Stays</div>
             </div>
           </div>

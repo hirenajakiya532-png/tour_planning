@@ -158,7 +158,7 @@ export function QrScannerPanel({
     <div className="grid gap-6 xl:grid-cols-12 items-start">
       {/* Left: Camera Viewfinder & Controls */}
       <div className="xl:col-span-6 card-surface p-5 sm:p-6 space-y-5">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-extrabold text-navy-900 dark:text-white flex items-center gap-2">
               <ScanLine className="h-5 w-5 text-sky-500" /> QR Scanner
@@ -177,46 +177,46 @@ export function QrScannerPanel({
         </div>
 
         {/* Mode Switcher */}
-        <div className={`grid gap-2 ${allowCheckOut ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <div className={`grid gap-1.5 sm:gap-2 ${allowCheckOut ? 'grid-cols-3' : 'grid-cols-2'}`}>
           <button
             type="button"
             onClick={() => setMode('CHECK_IN')}
-            className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl border px-2 py-2.5 sm:px-3 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all ${
               mode === 'CHECK_IN'
                 ? 'border-emerald-500 bg-emerald-500 text-white shadow-sm'
                 : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-400 dark:border-navy-700 dark:bg-navy-950 dark:text-slate-300'
             }`}
           >
-            <LogIn className="h-3.5 w-3.5" /> Check-In
+            <LogIn className="h-3.5 w-3.5 shrink-0" /> Check-In
           </button>
           {allowCheckOut && (
             <button
               type="button"
               onClick={() => setMode('CHECK_OUT')}
-              className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all ${
+              className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl border px-2 py-2.5 sm:px-3 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all ${
                 mode === 'CHECK_OUT'
                   ? 'border-orange-500 bg-orange-500 text-white shadow-sm'
                   : 'border-slate-200 bg-white text-slate-600 hover:border-orange-400 dark:border-navy-700 dark:bg-navy-950 dark:text-slate-300'
               }`}
             >
-              <LogOut className="h-3.5 w-3.5" /> Check-Out
+              <LogOut className="h-3.5 w-3.5 shrink-0" /> Check-Out
             </button>
           )}
           <button
             type="button"
             onClick={() => setMode('VERIFY')}
-            className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition-all ${
+            className={`flex items-center justify-center gap-1 sm:gap-1.5 rounded-xl border px-2 py-2.5 sm:px-3 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-all ${
               mode === 'VERIFY'
                 ? 'border-sky-500 bg-sky-500 text-white shadow-sm'
                 : 'border-slate-200 bg-white text-slate-600 hover:border-sky-400 dark:border-navy-700 dark:bg-navy-950 dark:text-slate-300'
             }`}
           >
-            <SearchCheck className="h-3.5 w-3.5" /> Verify Only
+            <SearchCheck className="h-3.5 w-3.5 shrink-0" /> Verify Only
           </button>
         </div>
 
         {/* Viewfinder Box */}
-        <div className="relative overflow-hidden rounded-2xl bg-navy-950 h-60 flex items-center justify-center border border-slate-200 dark:border-navy-700">
+        <div className="relative overflow-hidden rounded-2xl bg-navy-950 h-56 sm:h-64 flex items-center justify-center border border-slate-200 dark:border-navy-700">
           {cameraActive ? (
             <>
               <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />

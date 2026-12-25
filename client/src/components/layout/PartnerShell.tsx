@@ -79,19 +79,19 @@ export function PartnerShell({
       </div>
 
       {/* 4 KPI Stat Cards */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {kpis.map((k) => {
           const Icon = k.icon;
           return (
-            <div key={k.label} className="card-surface p-4 sm:p-5 flex items-center justify-between gap-3">
+            <div key={k.label} className="card-surface p-3.5 sm:p-5 flex items-center justify-between gap-2 sm:gap-3">
               <div className="min-w-0">
-                <div className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">{k.label}</div>
-                <div className="mt-1 font-display text-xl sm:text-2xl font-extrabold text-navy-900 dark:text-white truncate">
+                <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">{k.label}</div>
+                <div className="mt-1 font-display text-lg sm:text-2xl font-extrabold text-navy-900 dark:text-white truncate">
                   {k.value}
                 </div>
               </div>
-              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${k.accentClass}`}>
-                <Icon className="h-5 w-5" />
+              <span className={`flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl ${k.accentClass}`}>
+                <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
               </span>
             </div>
           );
@@ -100,8 +100,8 @@ export function PartnerShell({
 
       {/* Structured Sidebar + Main Content Grid */}
       <div className="grid gap-6 lg:grid-cols-12 items-start">
-        <aside className="lg:col-span-3 card-surface p-2.5 lg:sticky lg:top-20">
-          <nav className="flex gap-1.5 overflow-x-auto lg:flex-col">
+        <aside className="lg:col-span-3 card-surface p-2 sm:p-2.5 lg:sticky lg:top-20">
+          <nav className="flex gap-1.5 overflow-x-auto no-scrollbar lg:flex-col">
             {tabs.map((t) => {
               const Icon = t.icon;
               const active = activeTab === t.key;

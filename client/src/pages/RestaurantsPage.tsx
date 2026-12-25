@@ -56,9 +56,9 @@ export function RestaurantsPage() {
 
         <div className="grid gap-8 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <img src={String(r.image_url)} alt={String(r.name)} className="h-72 w-full rounded-3xl object-cover" />
-            <h1 className="mt-5 font-display text-3xl font-extrabold text-navy-900 dark:text-white">{String(r.name)}</h1>
-            <p className="mt-1 text-sm text-slate-500 flex items-center gap-3">
+            <img src={String(r.image_url)} alt={String(r.name)} className="h-56 sm:h-72 w-full rounded-3xl object-cover" />
+            <h1 className="mt-5 font-display text-2xl sm:text-3xl font-extrabold text-navy-900 dark:text-white">{String(r.name)}</h1>
+            <p className="mt-1 text-sm text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span>{String(r.cuisine_type)}</span>
               <span className="flex items-center gap-1"><Clock className="h-4 w-4" /> {String(r.open_hours)}</span>
               <span className="font-bold text-emerald-600">{String(r.price_range)}</span>
@@ -137,12 +137,12 @@ export function RestaurantsPage() {
         </div>
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-2">
+      <div className="mt-6 flex flex-nowrap overflow-x-auto no-scrollbar gap-2 pb-1 sm:flex-wrap sm:overflow-visible">
         {CUISINES.map((c) => (
           <button
             key={c}
             onClick={() => setCuisine(c)}
-            className={`rounded-full px-4 py-1.5 text-xs font-semibold ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold ${
               cuisine === c ? 'bg-navy-900 text-white dark:bg-sky-500 dark:text-navy-950' : 'border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-900'
             }`}
           >
