@@ -400,4 +400,78 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
       await db.query(`DELETE FROM wallet_transactions`);
     });
   });
+
+  it('Hotel Owner portal: create hostel profile, guest books QR Stay Pass, owner confirms check-in', async () => {
+    // 1. Register Hotel/Hostel owner
+    const owner = new TestClient(baseUrl);
+    await owner.ensureCsrf();
+    const oReg = await owner.request<{ user: { role: string } }>('POST', '/api/auth/register', {
+      fullName: 'Hostel Owner',
+      email: 'owner.portal@example.com',
+      phone: '9898989898',
+      password: 'OwnerPassword#1',
+      accountType: 'HOTEL_ADMIN',
+    });
+    assert.equal(oReg.status, 201);
+    assert.equal(oReg.data.user.role, 'HOTEL_ADMIN');
+
+    // 2. Owner adds their hostel profile + room
+    const created = await owner.request<{ hotel: { id: string }; room: { id: string } }>(
+      'POST',
+      '/api/hotels/partner/create',
+      {
+        destinationSlug: 'goa',
+        name: 'Backpacker Nest Hostel',
+        city: 'Panaji',
+        address: '12 Beach Lane, Panaji',
+        description: 'Friendly boutique hostel with rooftop deck and Wi-Fi.',
+        starRating: 4,
+        roomType: 'Private Sea Room',
+        pricePerNightInr: 1500,
+        maxGuests: 2,
+        totalInventory: 5,
+      }
+    );
+    assert.equal(created.status, 201);
+
+    // 3. Guest books the new hostel and gets Stay Pass QR
+    const guest = new TestClient(baseUrl);
+    await guest.ensureCsrf();
+    await guest.request('POST', '/api/auth/login', {
+      email: 'traveler@tourify.demo',
+      password: 'TourifyUser#2026',
+    });
+    const book = await guest.request<{ stayPass: { qr_payload: string } }>('POST', '/api/hotels/book', {
+      hotelId: created.data.hotel.id,
+      roomId: created.data.room.id,
+      checkInDate: '2027-08-01',
+      checkOutDate: '2027-08-02',
+      guests: 2,
+      roomsCount: 1,
+    });
+    assert.equal(book.status, 201);
+    const qr = book.data.stayPass.qr_payload;
+
+    // 4. Different hotel admin CANNOT confirm this property's QR
+    const otherOwner = new TestClient(baseUrl);
+    await otherOwner.ensureCsrf();
+    await otherOwner.request('POST', '/api/auth/login', {
+      email: 'hotel@tourify.demo',
+      password: 'TourifyHotel#2026',
+    });
+    const denied = await otherOwner.request<{ valid: boolean; result: string }>('POST', '/api/checkin/scan', {
+      qrPayload: qr,
+      action: 'CHECK_IN',
+    });
+    assert.equal(denied.data.valid, false);
+    assert.equal(denied.data.result, 'WRONG_HOTEL');
+
+    // 5. Actual owner confirms guest QR -> CHECKED_IN
+    const confirmed = await owner.request<{ valid: boolean; result: string }>('POST', '/api/checkin/scan', {
+      qrPayload: qr,
+      action: 'CHECK_IN',
+    });
+    assert.equal(confirmed.data.valid, true);
+    assert.equal(confirmed.data.result, 'VALID');
+  });
 });

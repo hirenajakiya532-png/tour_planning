@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db, withTransaction } from '../db/client.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 import { assertUuid, validateBody } from '../middleware/validate.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js';
 import { generateCode } from '../utils/crypto.js';
@@ -72,6 +72,165 @@ hotelsRouter.get('/', async (req, res, next) => {
     next(err);
   }
 });
+
+const createPartnerHotelSchema = z.object({
+  destinationSlug: z.string().min(2).max(100),
+  name: z.string().trim().min(3).max(160),
+  city: z.string().trim().min(2).max(100),
+  address: z.string().trim().min(5).max(300),
+  description: z.string().trim().min(10).max(1200),
+  starRating: z.number().int().min(1).max(5).default(4),
+  checkInTime: z.string().regex(/^\d{2}:\d{2}$/).default('14:00'),
+  checkOutTime: z.string().regex(/^\d{2}:\d{2}$/).default('11:00'),
+  photoUrl: z.string().url().optional(),
+  amenities: z.array(z.string().trim().min(1).max(40)).max(12).optional().default(['Free Wi-Fi', '24h Reception']),
+  roomType: z.string().trim().min(2).max(100),
+  roomDescription: z.string().trim().min(5).max(400).optional(),
+  pricePerNightInr: z.number().min(200).max(200_000),
+  maxGuests: z.number().int().min(1).max(12).default(2),
+  totalInventory: z.number().int().min(1).max(100).default(5),
+});
+
+hotelsRouter.get('/partner/my-hotels', requireRole('HOTEL_ADMIN', 'SUPER_ADMIN'), async (req, res, next) => {
+  try {
+    const isSuper = req.user!.role === 'SUPER_ADMIN';
+    const hotelsRes = await db.query<{ id: string }>(
+      isSuper
+        ? `SELECT h.*, d.name AS destination_name FROM hotels h JOIN destinations d ON d.id = h.destination_id ORDER BY h.created_at DESC`
+        : `SELECT h.*, d.name AS destination_name FROM hotels h JOIN destinations d ON d.id = h.destination_id WHERE h.owner_id = $1 ORDER BY h.created_at DESC`,
+      isSuper ? [] : [req.user!.id]
+    );
+
+    const hotelsWithRooms = await Promise.all(
+      hotelsRes.rows.map(async (h) => {
+        const rooms = await db.query('SELECT * FROM hotel_rooms WHERE hotel_id = $1 ORDER BY price_paise ASC', [h.id]);
+        return { ...h, rooms: rooms.rows };
+      })
+    );
+
+    const bookingsRes = await db.query(
+      isSuper
+        ? `SELECT hb.*, h.name AS hotel_name, hr.room_type, u.full_name AS guest_name,
+                  sp.pass_code, sp.stay_status, sp.qr_payload, sp.checked_in_at, sp.checked_out_at
+           FROM hotel_bookings hb
+           JOIN hotels h ON h.id = hb.hotel_id
+           JOIN hotel_rooms hr ON hr.id = hb.room_id
+           JOIN users u ON u.id = hb.user_id
+           LEFT JOIN stay_passes sp ON sp.hotel_booking_id = hb.id
+           ORDER BY hb.created_at DESC LIMIT 50`
+        : `SELECT hb.*, h.name AS hotel_name, hr.room_type, u.full_name AS guest_name,
+                  sp.pass_code, sp.stay_status, sp.qr_payload, sp.checked_in_at, sp.checked_out_at
+           FROM hotel_bookings hb
+           JOIN hotels h ON h.id = hb.hotel_id
+           JOIN hotel_rooms hr ON hr.id = hb.room_id
+           JOIN users u ON u.id = hb.user_id
+           LEFT JOIN stay_passes sp ON sp.hotel_booking_id = hb.id
+           WHERE h.owner_id = $1
+           ORDER BY hb.created_at DESC LIMIT 50`,
+      isSuper ? [] : [req.user!.id]
+    );
+
+    const destsRes = await db.query('SELECT slug, name, city FROM destinations ORDER BY name ASC');
+
+    res.json({
+      hotels: hotelsWithRooms,
+      bookings: bookingsRes.rows,
+      destinations: destsRes.rows,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+hotelsRouter.post(
+  '/partner/create',
+  requireRole('HOTEL_ADMIN', 'SUPER_ADMIN'),
+  validateBody(createPartnerHotelSchema),
+  async (req, res, next) => {
+    try {
+      const b = req.body;
+      const meta = reqMeta(req);
+
+      const destRes = await db.query<{ id: string; latitude: number; longitude: number }>(
+        'SELECT id, latitude, longitude FROM destinations WHERE slug = $1',
+        [b.destinationSlug]
+      );
+      if (destRes.rowCount === 0) throw new BadRequestError('Selected destination not found.');
+      const dest = destRes.rows[0];
+
+      const hotelId = crypto.randomUUID();
+      const roomId = crypto.randomUUID();
+      const slug = `${b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${hotelId.slice(0, 6)}`;
+      const pricePaise = Math.round(b.pricePerNightInr * 100);
+      const photo =
+        b.photoUrl ||
+        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80';
+
+      const created = await withTransaction(async (tx) => {
+        await tx.query(
+          `INSERT INTO hotels
+           (id, destination_id, owner_id, slug, name, city, address, description, star_rating, rating, review_count, min_price_paise, amenities, photos, latitude, longitude, check_in_time, check_out_time, is_active, data_source)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,4.5,0,$10,$11::jsonb,$12::jsonb,$13,$14,$15,$16,TRUE,'PARTNER_LISTING')`,
+          [
+            hotelId,
+            dest.id,
+            req.user!.id,
+            slug,
+            b.name,
+            b.city,
+            b.address,
+            b.description,
+            b.starRating,
+            pricePaise,
+            JSON.stringify(b.amenities),
+            JSON.stringify([photo]),
+            dest.latitude,
+            dest.longitude,
+            b.checkInTime,
+            b.checkOutTime,
+          ]
+        );
+
+        await tx.query(
+          `INSERT INTO hotel_rooms (id, hotel_id, room_type, description, price_paise, max_guests, total_inventory, amenities, photo_url, is_active)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,TRUE)`,
+          [
+            roomId,
+            hotelId,
+            b.roomType,
+            b.roomDescription || `Comfortable ${b.roomType} at ${b.name}.`,
+            pricePaise,
+            b.maxGuests,
+            b.totalInventory,
+            JSON.stringify(b.amenities),
+            photo,
+          ]
+        );
+
+        await logAudit(
+          {
+            userId: req.user!.id,
+            action: 'PARTNER_HOTEL_CREATED',
+            entityType: 'HOTEL',
+            entityId: hotelId,
+            status: 'SUCCESS',
+            ...meta,
+            metadata: { name: b.name, city: b.city, pricePaise },
+          },
+          tx
+        );
+
+        const hRow = await tx.query('SELECT * FROM hotels WHERE id = $1', [hotelId]);
+        const rRow = await tx.query('SELECT * FROM hotel_rooms WHERE id = $1', [roomId]);
+        return { hotel: hRow.rows[0], room: rRow.rows[0] };
+      });
+
+      res.status(201).json(created);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 hotelsRouter.get('/my-bookings', requireAuth, async (req, res, next) => {
   try {

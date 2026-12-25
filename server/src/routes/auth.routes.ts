@@ -50,6 +50,7 @@ const registerSchema = z.object({
     .trim()
     .regex(/^\d{10}$/, 'Mobile number must be exactly 10 digits'),
   password: passwordPolicy,
+  accountType: z.enum(['CUSTOMER', 'HOTEL_ADMIN']).optional().default('CUSTOMER'),
 });
 
 const loginSchema = z.object({
@@ -95,7 +96,7 @@ async function createSession(userId: string, ip: string, ua: string) {
 
 authRouter.post('/register', authLimiter, validateBody(registerSchema), async (req, res, next) => {
   try {
-    const { fullName, email, phone, password } = req.body;
+    const { fullName, email, phone, password, accountType } = req.body;
     const meta = reqMeta(req);
 
     const existing = await db.query('SELECT id FROM users WHERE email = $1', [email]);
@@ -103,8 +104,10 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
       throw new ConflictError('An account with this email already exists.');
     }
 
-    const roleRes = await db.query<{ id: string }>(`SELECT id FROM roles WHERE name = 'CUSTOMER'`);
-    if (roleRes.rowCount === 0) throw new Error('CUSTOMER role missing. Run db:seed.');
+    // Security: never allow self-registering as SUPER_ADMIN
+    const assignedRole = accountType === 'HOTEL_ADMIN' ? 'HOTEL_ADMIN' : 'CUSTOMER';
+    const roleRes = await db.query<{ id: string }>(`SELECT id FROM roles WHERE name = $1`, [assignedRole]);
+    if (roleRes.rowCount === 0) throw new Error(`${assignedRole} role missing. Run db:seed.`);
 
     const userId = crypto.randomUUID();
     const passwordHash = await hashPassword(password);
@@ -155,7 +158,7 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
         email,
         fullName,
         phone: phone || null,
-        role: 'CUSTOMER',
+        role: assignedRole,
         emailVerified: false,
       },
       otpSent: true,

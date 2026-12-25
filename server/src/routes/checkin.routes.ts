@@ -23,6 +23,7 @@ checkinRouter.post('/scan', requireRole(...staffRoles), validateBody(actionSchem
       verifyAndOptionallyConsumeQrTx(tx, {
         qrPayload: req.body.qrPayload,
         staffUserId: req.user!.id,
+        staffRole: req.user!.role,
         action: req.body.action,
         notes: req.body.notes,
       })

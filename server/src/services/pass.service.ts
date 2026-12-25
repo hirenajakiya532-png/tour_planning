@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { DbExecutor } from '../db/client.js';
 import { generateCode, randomToken, signQrPayload, verifyQrSignature } from '../utils/crypto.js';
 import { realtime } from './realtime.service.js';
+import { sendFirebaseNotification } from './firebase.service.js';
 
 export const LATE_CHECKOUT_HOUR_UTC = 11; // 11:00 hotel policy
 export const LATE_FEE_PER_HOUR_PAISE = 50_000; // ₹500/hour late checkout fee
@@ -111,6 +112,7 @@ export async function verifyAndOptionallyConsumeQrTx(
   params: {
     qrPayload: string;
     staffUserId: string;
+    staffRole?: string;
     action: 'VERIFY' | 'CHECK_IN' | 'CHECK_OUT';
     notes?: string;
   }
@@ -295,6 +297,24 @@ export async function verifyAndOptionallyConsumeQrTx(
     return { valid: false, result: 'REVOKED', message: 'This hotel booking was cancelled.', pass: stay };
   }
 
+  // Enforce property ownership for HOTEL_ADMIN accounts
+  if (params.staffRole === 'HOTEL_ADMIN') {
+    const ownRes = await tx.query<{ owner_id: string | null }>(
+      `SELECT h.owner_id
+       FROM hotel_bookings hb JOIN hotels h ON h.id = hb.hotel_id
+       WHERE hb.id = $1`,
+      [stay.hotel_booking_id]
+    );
+    const ownerId = ownRes.rows[0]?.owner_id;
+    if (ownerId && ownerId !== params.staffUserId) {
+      return {
+        valid: false,
+        result: 'WRONG_HOTEL',
+        message: 'Access denied: this Stay Pass belongs to another hotel/hostel property.',
+      };
+    }
+  }
+
   const checkOutStr =
     stay.check_out_date instanceof Date
       ? stay.check_out_date.toISOString().slice(0, 10)
@@ -321,7 +341,25 @@ export async function verifyAndOptionallyConsumeQrTx(
        VALUES ($1,'STAY',$2,$3,$4,'VALID','Guest checked in')`,
       [crypto.randomUUID(), stay.id, stay.pass_code, params.staffUserId]
     );
+    await tx.query(
+      `INSERT INTO notifications (id, user_id, category, title, message, metadata)
+       VALUES ($1,$2,'BOOKING',$3,$4,$5::jsonb)`,
+      [
+        crypto.randomUUID(),
+        stay.user_id,
+        `Check-In Confirmed: ${stay.hotel_name}`,
+        `Reception confirmed your Stay Pass ${stay.pass_code}. Enjoy your stay!`,
+        JSON.stringify({ passCode: stay.pass_code, status: 'CHECKED_IN' }),
+      ]
+    );
     realtime.sendToUser(stay.user_id, 'pass:updated', { passCode: stay.pass_code, status: 'CHECKED_IN', kind: 'STAY' });
+    sendFirebaseNotification({
+      userId: stay.user_id,
+      title: `Check-In Confirmed`,
+      body: `Welcome to ${stay.hotel_name}! Stay Pass ${stay.pass_code} is checked in.`,
+      category: 'BOOKING',
+      data: { passCode: stay.pass_code },
+    }).catch(() => {});
     return {
       valid: true,
       result: 'VALID',
@@ -366,12 +404,32 @@ export async function verifyAndOptionallyConsumeQrTx(
        VALUES ($1,'STAY',$2,$3,$4,'VALID','Guest checked out')`,
       [crypto.randomUUID(), stay.id, stay.pass_code, params.staffUserId]
     );
+    await tx.query(
+      `INSERT INTO notifications (id, user_id, category, title, message, metadata)
+       VALUES ($1,$2,'BOOKING',$3,$4,$5::jsonb)`,
+      [
+        crypto.randomUUID(),
+        stay.user_id,
+        `Check-Out Complete: ${stay.hotel_name}`,
+        lateFeePaise > 0
+          ? `Checked out of ${stay.hotel_name}. Late fee: Rs. ${(lateFeePaise / 100).toFixed(2)}.`
+          : `Checked out on time from ${stay.hotel_name}. Thank you for staying with TOURIFY!`,
+        JSON.stringify({ passCode: stay.pass_code, status: 'CHECKED_OUT', lateFeePaise }),
+      ]
+    );
     realtime.sendToUser(stay.user_id, 'pass:updated', {
       passCode: stay.pass_code,
       status: 'CHECKED_OUT',
       lateFeePaise,
       kind: 'STAY',
     });
+    sendFirebaseNotification({
+      userId: stay.user_id,
+      title: `Check-Out Complete`,
+      body: `Thank you for staying at ${stay.hotel_name}!`,
+      category: 'BOOKING',
+      data: { passCode: stay.pass_code },
+    }).catch(() => {});
     return {
       valid: true,
       result: 'VALID',

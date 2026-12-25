@@ -138,6 +138,7 @@ export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [accountType, setAccountType] = useState<'CUSTOMER' | 'HOTEL_ADMIN'>('CUSTOMER');
   const [error, setError] = useState('');
   const [otpStep, setOtpStep] = useState(false);
   const [otp, setOtp] = useState('');
@@ -187,6 +188,7 @@ export function RegisterPage() {
         email,
         phone,
         password,
+        accountType,
       });
       await refreshUser();
       setOtpStep(true);
@@ -208,7 +210,7 @@ export function RegisterPage() {
       await api.post('/auth/verify-email', { email, otp });
       await refreshUser();
       notify('Email verified successfully!', 'success');
-      navigate('/dashboard');
+      navigate(accountType === 'HOTEL_ADMIN' ? '/hotel-portal' : '/dashboard');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Invalid or expired OTP.');
     } finally {
@@ -289,6 +291,33 @@ export function RegisterPage() {
                 {error}
               </div>
             )}
+            <div>
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Account Type</label>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAccountType('CUSTOMER')}
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                    accountType === 'CUSTOMER'
+                      ? 'border-sky-500 bg-sky-50 text-navy-900 dark:bg-navy-800 dark:text-sky-200'
+                      : 'border-slate-200 text-slate-500 dark:border-navy-700'
+                  }`}
+                >
+                  Traveler
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountType('HOTEL_ADMIN')}
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                    accountType === 'HOTEL_ADMIN'
+                      ? 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300'
+                      : 'border-slate-200 text-slate-500 dark:border-navy-700'
+                  }`}
+                >
+                  Hotel / Hostel Owner
+                </button>
+              </div>
+            </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Full Name (letters only)</label>
               <input

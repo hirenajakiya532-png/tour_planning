@@ -91,6 +91,20 @@ export function Navbar() {
               </NavLink>
             </>
           )}
+          {user && ['HOTEL_ADMIN', 'SUPER_ADMIN'].includes(user.role) && (
+            <NavLink
+              to="/hotel-portal"
+              className={({ isActive }) =>
+                `rounded-lg px-3 py-2 text-sm font-medium transition-colors flex items-center gap-1.5 ${
+                  isActive
+                    ? 'bg-orange-50 text-orange-700 dark:bg-navy-800 dark:text-orange-300'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-900'
+                }`
+              }
+            >
+              Hotel Portal
+            </NavLink>
+          )}
           {isStaff && (
             <NavLink
               to="/checkin"
@@ -191,6 +205,11 @@ export function Navbar() {
                 <Link to="/dashboard" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium">
                   My Dashboard
                 </Link>
+                {user && ['HOTEL_ADMIN', 'SUPER_ADMIN'].includes(user.role) && (
+                  <Link to="/hotel-portal" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium">
+                    Hotel / Hostel Portal
+                  </Link>
+                )}
                 {isStaff && (
                   <Link to="/checkin" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium">
                     QR Check-In Scanner

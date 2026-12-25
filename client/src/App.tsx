@@ -12,6 +12,7 @@ import {
 import { DestinationsPage } from './pages/DestinationsPage';
 import { PlannerPage } from './pages/PlannerPage';
 import { HotelsPage } from './pages/HotelsPage';
+import { HotelPortalPage } from './pages/HotelPortalPage';
 import { RestaurantsPage } from './pages/RestaurantsPage';
 import { ToursPage } from './pages/ToursPage';
 import { PassesPage } from './pages/PassesPage';
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="/destinations" element={<DestinationsPage />} />
             <Route path="/planner" element={<PlannerPage />} />
             <Route path="/hotels" element={<HotelsPage />} />
+            <Route path="/hotel-portal" element={<HotelPortalPage />} />
             <Route path="/restaurants" element={<RestaurantsPage />} />
             <Route path="/tours" element={<ToursPage />} />
             <Route path="/passes" element={<PassesPage />} />
