@@ -423,8 +423,8 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     const publicList = await owner.request<{ hotels: Array<{ name: string; contact_phone: string; contact_email: string }> }>('GET', '/api/hotels?q=Sunrise');
     assert.ok(publicList.data.hotels.some((h) => h.name === 'Sunrise Signup Hostel' && h.contact_phone === '9811122233' && h.contact_email === 'owner.portal@example.com'));
 
-    // 2. Owner adds their hostel profile + room
-    const created = await owner.request<{ hotel: { id: string }; room: { id: string } }>(
+    // 2. Owner adds their hostel profile + room + photo + food menu item
+    const created = await owner.request<{ hotel: { id: string; slug: string }; room: { id: string } }>(
       'POST',
       '/api/hotels/partner/create',
       {
@@ -441,6 +441,29 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
       }
     );
     assert.equal(created.status, 201);
+
+    const addPhoto = await owner.request<{ photos: string[] }>(
+      'POST',
+      `/api/hotels/partner/${created.data.hotel.id}/photos`,
+      { photoUrl: 'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80' }
+    );
+    assert.equal(addPhoto.status, 201);
+    assert.equal(addPhoto.data.photos.length, 2);
+
+    const addFood = await owner.request('POST', `/api/hotels/partner/${created.data.hotel.id}/food-menu`, {
+      itemName: 'Masala Chai & Bun Maska',
+      category: 'Breakfast',
+      priceInr: 120,
+      isVeg: true,
+    });
+    assert.equal(addFood.status, 201);
+
+    // Public hotel detail returns the added food menu
+    const detail = await owner.request<{ foodMenu: Array<{ item_name: string }> }>(
+      'GET',
+      `/api/hotels/${created.data.hotel.slug}`
+    );
+    assert.ok(detail.data.foodMenu.some((i) => i.item_name === 'Masala Chai & Bun Maska'));
 
     // 3. Guest books the new hostel and gets Stay Pass QR
     const guest = new TestClient(baseUrl);
@@ -474,13 +497,21 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     assert.equal(denied.data.valid, false);
     assert.equal(denied.data.result, 'WRONG_HOTEL');
 
-    // 5. Actual owner confirms guest QR -> CHECKED_IN
-    const confirmed = await owner.request<{ valid: boolean; result: string }>('POST', '/api/checkin/scan', {
-      qrPayload: qr,
-      action: 'CHECK_IN',
-    });
+    // 5. Actual owner confirms guest QR -> CHECKED_IN + payout credited to owner wallet!
+    const confirmed = await owner.request<{ valid: boolean; result: string; ownerPayoutPaise: number }>(
+      'POST',
+      '/api/checkin/scan',
+      {
+        qrPayload: qr,
+        action: 'CHECK_IN',
+      }
+    );
     assert.equal(confirmed.data.valid, true);
     assert.equal(confirmed.data.result, 'VALID');
+    assert.ok(confirmed.data.ownerPayoutPaise > 0);
+
+    const ownerPortal = await owner.request<{ walletBalancePaise: number }>('GET', '/api/hotels/partner/my-hotels');
+    assert.equal(ownerPortal.data.walletBalancePaise, confirmed.data.ownerPayoutPaise);
   });
 
   it('Tour Operator signup creates initial tour and displays client booking requests', async () => {

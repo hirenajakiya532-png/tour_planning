@@ -6,7 +6,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { assertUuid, validateBody } from '../middleware/validate.js';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js';
 import { generateCode } from '../utils/crypto.js';
-import { creditWalletTx, debitWalletTx, SYSTEM_ACCOUNTS } from '../services/wallet.service.js';
+import { creditWalletTx, debitWalletTx, ensureWallet, SYSTEM_ACCOUNTS } from '../services/wallet.service.js';
 import { createStayPassTx } from '../services/pass.service.js';
 import { logAudit, reqMeta } from '../services/audit.service.js';
 import { realtime } from '../services/realtime.service.js';
@@ -105,14 +105,18 @@ hotelsRouter.get('/partner/my-hotels', requireRole('HOTEL_ADMIN', 'SUPER_ADMIN')
 
     const hotelsWithRooms = await Promise.all(
       hotelsRes.rows.map(async (h) => {
-        const rooms = await db.query('SELECT * FROM hotel_rooms WHERE hotel_id = $1 ORDER BY price_paise ASC', [h.id]);
-        return { ...h, rooms: rooms.rows };
+        const [rooms, foodMenu] = await Promise.all([
+          db.query('SELECT * FROM hotel_rooms WHERE hotel_id = $1 ORDER BY price_paise ASC', [h.id]),
+          db.query('SELECT * FROM hotel_food_menu WHERE hotel_id = $1 ORDER BY category ASC, item_name ASC', [h.id]),
+        ]);
+        return { ...h, rooms: rooms.rows, foodMenu: foodMenu.rows };
       })
     );
 
     const bookingsRes = await db.query(
       isSuper
         ? `SELECT hb.*, h.name AS hotel_name, hr.room_type, u.full_name AS guest_name,
+                  u.email AS guest_email, u.phone AS guest_phone,
                   sp.pass_code, sp.stay_status, sp.qr_payload, sp.checked_in_at, sp.checked_out_at
            FROM hotel_bookings hb
            JOIN hotels h ON h.id = hb.hotel_id
@@ -121,6 +125,7 @@ hotelsRouter.get('/partner/my-hotels', requireRole('HOTEL_ADMIN', 'SUPER_ADMIN')
            LEFT JOIN stay_passes sp ON sp.hotel_booking_id = hb.id
            ORDER BY hb.created_at DESC LIMIT 50`
         : `SELECT hb.*, h.name AS hotel_name, hr.room_type, u.full_name AS guest_name,
+                  u.email AS guest_email, u.phone AS guest_phone,
                   sp.pass_code, sp.stay_status, sp.qr_payload, sp.checked_in_at, sp.checked_out_at
            FROM hotel_bookings hb
            JOIN hotels h ON h.id = hb.hotel_id
@@ -132,12 +137,16 @@ hotelsRouter.get('/partner/my-hotels', requireRole('HOTEL_ADMIN', 'SUPER_ADMIN')
       isSuper ? [] : [req.user!.id]
     );
 
-    const destsRes = await db.query('SELECT slug, name, city FROM destinations ORDER BY name ASC');
+    const [destsRes, wallet] = await Promise.all([
+      db.query('SELECT slug, name, city FROM destinations ORDER BY name ASC'),
+      ensureWallet(req.user!.id),
+    ]);
 
     res.json({
       hotels: hotelsWithRooms,
       bookings: bookingsRes.rows,
       destinations: destsRes.rows,
+      walletBalancePaise: Number(wallet.balance_paise),
     });
   } catch (err) {
     next(err);
@@ -236,6 +245,86 @@ hotelsRouter.post(
   }
 );
 
+hotelsRouter.post(
+  '/partner/:hotelId/photos',
+  requireRole('HOTEL_ADMIN', 'SUPER_ADMIN'),
+  validateBody(z.object({ photoUrl: z.string().url() })),
+  async (req, res, next) => {
+    try {
+      const hotelId = assertUuid(String(req.params.hotelId), 'hotelId');
+      const hRes = await db.query<{ owner_id: string | null; photos: string[] }>(
+        'SELECT owner_id, photos FROM hotels WHERE id = $1',
+        [hotelId]
+      );
+      if (hRes.rowCount === 0) throw new NotFoundError('Hotel not found.');
+      if (req.user!.role !== 'SUPER_ADMIN' && hRes.rows[0].owner_id !== req.user!.id) {
+        throw new ForbiddenError();
+      }
+      const existingPhotos = Array.isArray(hRes.rows[0].photos) ? hRes.rows[0].photos : [];
+      const updated = [...existingPhotos, req.body.photoUrl].slice(0, 12);
+      await db.query('UPDATE hotels SET photos = $1::jsonb WHERE id = $2', [JSON.stringify(updated), hotelId]);
+      res.status(201).json({ photos: updated });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+hotelsRouter.post(
+  '/partner/:hotelId/food-menu',
+  requireRole('HOTEL_ADMIN', 'SUPER_ADMIN'),
+  validateBody(
+    z.object({
+      itemName: z.string().trim().min(2).max(140),
+      category: z.string().trim().min(2).max(60).default('Main Course'),
+      priceInr: z.number().min(0).max(50_000),
+      isVeg: z.boolean().default(true),
+      imageUrl: z.string().url().optional(),
+    })
+  ),
+  async (req, res, next) => {
+    try {
+      const hotelId = assertUuid(String(req.params.hotelId), 'hotelId');
+      const hRes = await db.query<{ owner_id: string | null }>('SELECT owner_id FROM hotels WHERE id = $1', [hotelId]);
+      if (hRes.rowCount === 0) throw new NotFoundError('Hotel not found.');
+      if (req.user!.role !== 'SUPER_ADMIN' && hRes.rows[0].owner_id !== req.user!.id) {
+        throw new ForbiddenError();
+      }
+      const id = crypto.randomUUID();
+      const pricePaise = Math.round(req.body.priceInr * 100);
+      await db.query(
+        `INSERT INTO hotel_food_menu (id, hotel_id, item_name, category, price_paise, is_veg, image_url, is_available)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,TRUE)`,
+        [id, hotelId, req.body.itemName, req.body.category, pricePaise, req.body.isVeg, req.body.imageUrl || null]
+      );
+      const created = await db.query('SELECT * FROM hotel_food_menu WHERE id = $1', [id]);
+      res.status(201).json({ item: created.rows[0] });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+hotelsRouter.delete(
+  '/partner/:hotelId/food-menu/:itemId',
+  requireRole('HOTEL_ADMIN', 'SUPER_ADMIN'),
+  async (req, res, next) => {
+    try {
+      const hotelId = assertUuid(String(req.params.hotelId), 'hotelId');
+      const itemId = assertUuid(String(req.params.itemId), 'itemId');
+      const hRes = await db.query<{ owner_id: string | null }>('SELECT owner_id FROM hotels WHERE id = $1', [hotelId]);
+      if (hRes.rowCount === 0) throw new NotFoundError('Hotel not found.');
+      if (req.user!.role !== 'SUPER_ADMIN' && hRes.rows[0].owner_id !== req.user!.id) {
+        throw new ForbiddenError();
+      }
+      await db.query('DELETE FROM hotel_food_menu WHERE id = $1 AND hotel_id = $2', [itemId, hotelId]);
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
 hotelsRouter.get('/my-bookings', requireAuth, async (req, res, next) => {
   try {
     const rows = await db.query(
@@ -293,15 +382,21 @@ hotelsRouter.get('/:slug', async (req, res, next) => {
       })
     );
 
-    const reviews = await db.query(
-      `SELECT r.*, u.full_name AS author_name
-       FROM reviews r JOIN users u ON u.id = r.user_id
-       WHERE r.target_type = 'HOTEL' AND r.target_id = $1
-       ORDER BY r.created_at DESC`,
-      [hotel.id]
-    );
+    const [reviews, foodMenu] = await Promise.all([
+      db.query(
+        `SELECT r.*, u.full_name AS author_name
+         FROM reviews r JOIN users u ON u.id = r.user_id
+         WHERE r.target_type = 'HOTEL' AND r.target_id = $1
+         ORDER BY r.created_at DESC`,
+        [hotel.id]
+      ),
+      db.query(
+        `SELECT * FROM hotel_food_menu WHERE hotel_id = $1 AND is_available = TRUE ORDER BY category ASC, item_name ASC`,
+        [hotel.id]
+      ),
+    ]);
 
-    res.json({ hotel, rooms: roomsWithAvailability, reviews: reviews.rows });
+    res.json({ hotel, rooms: roomsWithAvailability, foodMenu: foodMenu.rows, reviews: reviews.rows });
   } catch (err) {
     next(err);
   }

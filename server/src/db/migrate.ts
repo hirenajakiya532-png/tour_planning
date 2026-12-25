@@ -81,6 +81,22 @@ export async function runMigrations(): Promise<void> {
     await db.query(
       `UPDATE hotels SET contact_phone = '9876500002', contact_email = 'hotel@tourify.demo' WHERE contact_phone IS NULL`
     );
+
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS hotel_food_menu (
+        id CHAR(36) PRIMARY KEY,
+        hotel_id CHAR(36) NOT NULL,
+        item_name VARCHAR(140) NOT NULL,
+        category VARCHAR(60) NOT NULL DEFAULT 'Main Course',
+        price_paise BIGINT NOT NULL DEFAULT 0,
+        is_veg TINYINT(1) NOT NULL DEFAULT 1,
+        image_url TEXT NULL,
+        is_available TINYINT(1) NOT NULL DEFAULT 1,
+        created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+        KEY idx_hfm_hotel (hotel_id),
+        CONSTRAINT fk_hfm_hotel FOREIGN KEY (hotel_id) REFERENCES hotels(id) ON DELETE CASCADE
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
     return;
   }
 

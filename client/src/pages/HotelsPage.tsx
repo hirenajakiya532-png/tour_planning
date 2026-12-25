@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, Star, MapPin, BedDouble, ShieldCheck, ArrowLeft, Phone, Mail, Clock } from 'lucide-react';
+import { Search, Star, MapPin, BedDouble, ShieldCheck, ArrowLeft, Phone, Mail, Clock, Utensils } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { addDaysIso, formatInrFromPaise, generateIdempotencyKey } from '../lib/utils';
@@ -58,7 +58,7 @@ export function HotelsPage() {
   const detailQ = useQuery({
     queryKey: ['hotel-detail', slug, checkIn, checkOut],
     queryFn: () =>
-      api.get<{ hotel: Hotel; rooms: Room[] }>(
+      api.get<{ hotel: Hotel; rooms: Room[]; foodMenu?: Array<Record<string, unknown>> }>(
         `/hotels/${slug}?checkIn=${checkIn}&checkOut=${checkOut}`
       ),
     enabled: Boolean(slug),
@@ -86,7 +86,7 @@ export function HotelsPage() {
   });
 
   if (slug && detailQ.data) {
-    const { hotel, rooms } = detailQ.data;
+    const { hotel, rooms, foodMenu = [] } = detailQ.data;
     return (
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
         <button onClick={() => setParams({})} className="btn-secondary !py-2 mb-6">
@@ -95,6 +95,13 @@ export function HotelsPage() {
 
         <div className="card-surface overflow-hidden">
           <img src={hotel.photos?.[0]} alt={hotel.name} className="h-72 w-full object-cover" />
+          {(hotel.photos || []).length > 1 && (
+            <div className="flex gap-2 overflow-x-auto p-3 bg-slate-50 dark:bg-navy-950">
+              {hotel.photos.map((p, idx) => (
+                <img key={`${p}-${idx}`} src={p} alt={`${hotel.name} ${idx + 1}`} className="h-20 w-32 rounded-xl object-cover shrink-0 border border-slate-200 dark:border-navy-700" />
+              ))}
+            </div>
+          )}
           <div className="p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
@@ -179,7 +186,8 @@ export function HotelsPage() {
         </div>
 
         {/* Rooms */}
-        <div className="mt-6 grid gap-5 md:grid-cols-2">
+        <h2 className="mt-8 font-display text-xl font-bold text-navy-900 dark:text-white">Available Rooms & Stays</h2>
+        <div className="mt-4 grid gap-5 md:grid-cols-2">
           {rooms.map((r) => (
             <div key={r.id} className="card-surface overflow-hidden flex flex-col">
               <img src={r.photo_url} alt={r.room_type} className="h-44 w-full object-cover" />
@@ -219,6 +227,34 @@ export function HotelsPage() {
             </div>
           ))}
         </div>
+
+        {/* Hotel / Hostel In-House Food Menu */}
+        {foodMenu.length > 0 && (
+          <section className="mt-10 card-surface p-6">
+            <h2 className="font-display text-xl font-bold text-navy-900 dark:text-white flex items-center gap-2 mb-4">
+              <Utensils className="h-5 w-5 text-orange-500" /> In-House Food Menu
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {foodMenu.map((item) => (
+                <div key={String(item.id)} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm dark:border-navy-800 dark:bg-navy-950/60">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`h-3 w-3 rounded-full shrink-0 ${item.is_veg ? 'bg-emerald-500' : 'bg-rose-500'}`}
+                      title={item.is_veg ? 'Vegetarian' : 'Non-Vegetarian'}
+                    />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-navy-900 dark:text-white truncate">{String(item.item_name)}</div>
+                      <div className="text-[11px] text-slate-500">{String(item.category)}</div>
+                    </div>
+                  </div>
+                  <div className="font-display font-bold text-navy-900 dark:text-sky-300 shrink-0">
+                    {formatInrFromPaise(item.price_paise as number)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     );
   }

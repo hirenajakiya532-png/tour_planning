@@ -149,6 +149,19 @@ CREATE TABLE IF NOT EXISTS hotel_rooms (
 );
 CREATE INDEX IF NOT EXISTS idx_hotel_rooms_hotel_id ON hotel_rooms(hotel_id);
 
+CREATE TABLE IF NOT EXISTS hotel_food_menu (
+  id UUID PRIMARY KEY,
+  hotel_id UUID NOT NULL REFERENCES hotels(id) ON DELETE CASCADE,
+  item_name VARCHAR(140) NOT NULL,
+  category VARCHAR(60) NOT NULL DEFAULT 'Main Course',
+  price_paise BIGINT NOT NULL DEFAULT 0 CHECK (price_paise >= 0),
+  is_veg BOOLEAN NOT NULL DEFAULT TRUE,
+  image_url TEXT,
+  is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_hotel_food_menu_hotel_id ON hotel_food_menu(hotel_id);
+
 CREATE TABLE IF NOT EXISTS hotel_bookings (
   id UUID PRIMARY KEY,
   booking_code VARCHAR(32) NOT NULL UNIQUE,

@@ -3,6 +3,7 @@ import type { DbExecutor } from '../db/client.js';
 import { generateCode, randomToken, signQrPayload, verifyQrSignature } from '../utils/crypto.js';
 import { realtime } from './realtime.service.js';
 import { sendFirebaseNotification } from './firebase.service.js';
+import { creditWalletTx, SYSTEM_ACCOUNTS } from './wallet.service.js';
 
 export const LATE_CHECKOUT_HOUR_UTC = 11; // 11:00 hotel policy
 export const LATE_FEE_PER_HOUR_PAISE = 50_000; // ₹500/hour late checkout fee
@@ -331,6 +332,29 @@ export async function verifyAndOptionallyConsumeQrTx(
       stay.id,
     ]);
     await tx.query(`UPDATE hotel_bookings SET status = 'CHECKED_IN' WHERE id = $1`, [stay.hotel_booking_id]);
+
+    // Settle booking payment into the Hotel/Hostel Owner's TOURIFY Wallet on QR confirmation (idempotent!)
+    let ownerPayoutPaise = 0;
+    const payoutRes = await tx.query<{ owner_id: string | null; total_paise: number; booking_code: string }>(
+      `SELECT h.owner_id, hb.total_paise, hb.booking_code
+       FROM hotel_bookings hb JOIN hotels h ON h.id = hb.hotel_id
+       WHERE hb.id = $1`,
+      [stay.hotel_booking_id]
+    );
+    const ownerRow = payoutRes.rows[0];
+    if (ownerRow?.owner_id && Number(ownerRow.total_paise) > 0) {
+      ownerPayoutPaise = Number(ownerRow.total_paise);
+      await creditWalletTx(tx, {
+        userId: ownerRow.owner_id,
+        amountPaise: ownerPayoutPaise,
+        sourceAccount: SYSTEM_ACCOUNTS.REVENUE,
+        category: 'HOSTEL_QR_PAYOUT',
+        referenceType: 'HOTEL_BOOKING',
+        referenceId: stay.hotel_booking_id,
+        description: `Guest QR Check-In Payout (${ownerRow.booking_code}) — ${stay.hotel_name}`,
+        idempotencyKey: `payout:stay:${stay.id}`,
+      });
+    }
     await tx.query(
       `INSERT INTO checkin_checkout_logs (id, pass_kind, pass_id, pass_code, action, staff_user_id, notes)
        VALUES ($1,'STAY',$2,$3,'CHECK_IN',$4,$5)`,
@@ -364,7 +388,11 @@ export async function verifyAndOptionallyConsumeQrTx(
       valid: true,
       result: 'VALID',
       passKind: 'STAY',
-      message: `Check-in complete for ${stay.holder_name} at ${stay.hotel_name}.`,
+      ownerPayoutPaise,
+      message:
+        ownerPayoutPaise > 0
+          ? `Check-in confirmed for ${stay.holder_name}. ₹${(ownerPayoutPaise / 100).toFixed(2)} credited to hostel wallet!`
+          : `Check-in complete for ${stay.holder_name} at ${stay.hotel_name}.`,
       pass: { ...stay, stay_status: 'CHECKED_IN' },
     };
   }
