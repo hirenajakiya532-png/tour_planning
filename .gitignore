@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+server/node_modules/
+client/node_modules/
+
+# Build outputs
+dist/
+server/dist/
+client/dist/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*firebase-adminsdk*.json
+firebase-service-account.json
+server/firebase-service-account.json
+
+# Local embedded database data
+server/data/
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Test coverage
+coverage/

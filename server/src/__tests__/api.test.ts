@@ -1,0 +1,349 @@
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { initDatabase, closeDatabase, db } from '../db/client.js';
+import { seedDatabase } from '../db/seed.js';
+import { createApp } from '../app.js';
+
+class TestClient {
+  private baseUrl: string;
+  private cookies = new Map<string, string>();
+
+  constructor(baseUrl: string) {
+    this.baseUrl = baseUrl;
+  }
+
+  private cookieHeader(): string {
+    return Array.from(this.cookies.entries())
+      .map(([k, v]) => `${k}=${v}`)
+      .join('; ');
+  }
+
+  private storeCookies(headers: Headers) {
+    const setCookies = headers.getSetCookie?.() || [];
+    for (const sc of setCookies) {
+      const pair = sc.split(';')[0];
+      const eq = pair.indexOf('=');
+      if (eq > 0) {
+        const name = pair.slice(0, eq).trim();
+        const val = pair.slice(eq + 1).trim();
+        if (val) this.cookies.set(name, val);
+        else this.cookies.delete(name);
+      }
+    }
+  }
+
+  async ensureCsrf() {
+    if (!this.cookies.has('tourify_csrf')) {
+      await this.request('GET', '/api/health');
+    }
+  }
+
+  async request<T = Record<string, unknown>>(
+    method: string,
+    path: string,
+    body?: unknown,
+    opts?: { skipCsrf?: boolean }
+  ): Promise<{ status: number; data: T }> {
+    const headers: Record<string, string> = {};
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const cookie = this.cookieHeader();
+    if (cookie) headers['Cookie'] = cookie;
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !opts?.skipCsrf) {
+      const csrf = this.cookies.get('tourify_csrf');
+      if (csrf) headers['X-CSRF-Token'] = csrf;
+    }
+
+    const res = await fetch(`${this.baseUrl}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    this.storeCookies(res.headers);
+    const data = (await res.json()) as T;
+    return { status: res.status, data };
+  }
+}
+
+let server: http.Server;
+let baseUrl: string;
+
+describe('TOURIFY Full-Stack API & Security Tests', () => {
+  before(async () => {
+    process.env.NODE_ENV = 'test';
+    await initDatabase({ memory: true });
+    await seedDatabase();
+    const app = createApp();
+    await new Promise<void>((resolve) => {
+      server = app.listen(0, '127.0.0.1', () => resolve());
+    });
+    const addr = server.address() as { port: number };
+    baseUrl = `http://127.0.0.1:${addr.port}`;
+  });
+
+  after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closeDatabase();
+  });
+
+  it('GET /api/health returns ok and transparent runtime modes', async () => {
+    const client = new TestClient(baseUrl);
+    const res = await client.request<{ status: string; modes: { payments: string } }>('GET', '/api/health');
+    assert.equal(res.status, 200);
+    assert.equal(res.data.status, 'ok');
+    assert.equal(res.data.modes.payments, 'sandbox-dev');
+  });
+
+  it('CSRF middleware blocks state-changing requests without token', async () => {
+    const client = new TestClient(baseUrl);
+    await client.ensureCsrf();
+    const res = await client.request('POST', '/api/auth/login', { email: 'x@y.com', password: 'z' }, { skipCsrf: true });
+    assert.equal(res.status, 403);
+  });
+
+  it('Public catalog endpoints return seeded destinations, hotels, restaurants, tours', async () => {
+    const client = new TestClient(baseUrl);
+    const d = await client.request<{ destinations: unknown[] }>('GET', '/api/destinations');
+    const h = await client.request<{ hotels: unknown[] }>('GET', '/api/hotels');
+    const r = await client.request<{ restaurants: unknown[] }>('GET', '/api/restaurants');
+    const t = await client.request<{ tours: unknown[] }>('GET', '/api/tours');
+    assert.ok(d.data.destinations.length >= 6);
+    assert.ok(h.data.hotels.length >= 5);
+    assert.ok(r.data.restaurants.length >= 4);
+    assert.ok(t.data.tours.length >= 4);
+  });
+
+  it('Auth lifecycle: register, email verify, RBAC denied on admin, logout', async () => {
+    const client = new TestClient(baseUrl);
+    await client.ensureCsrf();
+
+    const reg = await client.request<{ user: { email: string }; devEmailVerificationToken: string }>(
+      'POST',
+      '/api/auth/register',
+      {
+        fullName: 'Test Explorer',
+        email: 'explorer.test@example.com',
+        password: 'StrongPassword1',
+      }
+    );
+    assert.equal(reg.status, 201);
+    assert.ok(reg.data.devEmailVerificationToken);
+
+    const ver = await client.request('POST', '/api/auth/verify-email', {
+      token: reg.data.devEmailVerificationToken,
+    });
+    assert.equal(ver.status, 200);
+
+    // RBAC: customer cannot access admin or QR check-in
+    const adminAttempt = await client.request('GET', '/api/admin/overview');
+    assert.equal(adminAttempt.status, 403);
+    const checkinAttempt = await client.request('GET', '/api/checkin/logs');
+    assert.equal(checkinAttempt.status, 403);
+
+    const out = await client.request('POST', '/api/auth/logout');
+    assert.equal(out.status, 200);
+  });
+
+  it('Brute-force protection locks account after 5 consecutive failed logins', async () => {
+    const client = new TestClient(baseUrl);
+    await client.ensureCsrf();
+
+    await client.request('POST', '/api/auth/register', {
+      fullName: 'Lockout Test',
+      email: 'lockout@example.com',
+      password: 'ValidPassword9',
+    });
+    await client.request('POST', '/api/auth/logout');
+
+    for (let i = 0; i < 5; i++) {
+      const bad = await client.request('POST', '/api/auth/login', {
+        email: 'lockout@example.com',
+        password: 'WrongPassword1',
+      });
+      assert.equal(bad.status, 401);
+    }
+
+    // Even valid password must now be rejected due to active lockout
+    const locked = await client.request('POST', '/api/auth/login', {
+      email: 'lockout@example.com',
+      password: 'ValidPassword9',
+    });
+    assert.equal(locked.status, 401);
+    assert.match(JSON.stringify(locked.data), /locked/i);
+  });
+
+  it('Double-entry wallet & Razorpay sandbox payment verify signatures & idempotency', async () => {
+    const client = new TestClient(baseUrl);
+    await client.ensureCsrf();
+    await client.request('POST', '/api/auth/login', {
+      email: 'traveler@tourify.demo',
+      password: 'TourifyUser#2026',
+    });
+
+    const beforeW = await client.request<{ wallet: { balance_paise: number } }>('GET', '/api/wallet');
+    const initialBal = Number(beforeW.data.wallet.balance_paise);
+
+    const order = await client.request<{ orderId: string }>('POST', '/api/payments/create-order', {
+      amountInr: 2000,
+      method: 'UPI',
+      idempotencyKey: 'test-idemp-topup-001',
+    });
+    assert.equal(order.status, 201);
+
+    // Idempotent replay returns exact same order
+    const replay = await client.request<{ orderId: string; idempotentReplay: boolean }>(
+      'POST',
+      '/api/payments/create-order',
+      { amountInr: 2000, method: 'UPI', idempotencyKey: 'test-idemp-topup-001' }
+    );
+    assert.equal(replay.data.orderId, order.data.orderId);
+    assert.equal(replay.data.idempotentReplay, true);
+
+    // Tampered signature must be rejected
+    const badSig = await client.request('POST', '/api/payments/verify', {
+      orderId: order.data.orderId,
+      paymentId: 'pay_fake_123',
+      signature: '0'.repeat(64),
+    });
+    assert.equal(badSig.status, 400);
+
+    // Create a fresh order to complete cleanly with valid HMAC signature
+    const order2 = await client.request<{ orderId: string }>('POST', '/api/payments/create-order', {
+      amountInr: 2000,
+      method: 'UPI',
+      idempotencyKey: 'test-idemp-topup-002',
+    });
+    const sbx = await client.request<{ orderId: string; paymentId: string; signature: string }>(
+      'POST',
+      '/api/payments/sandbox/complete-order',
+      { orderId: order2.data.orderId }
+    );
+    const verified = await client.request<{ newBalancePaise: number }>('POST', '/api/payments/verify', sbx.data);
+    assert.equal(verified.status, 200);
+    assert.equal(verified.data.newBalancePaise, initialBal + 200_000);
+
+    // Double-entry invariant: sum of DEBITs must equal sum of CREDITs across wallet_transactions
+    const ledgerCheck = await db.query<{ debits: string; credits: string }>(
+      `SELECT
+         COALESCE(SUM(CASE WHEN entry_type='DEBIT' THEN amount_paise ELSE 0 END), 0)::text AS debits,
+         COALESCE(SUM(CASE WHEN entry_type='CREDIT' THEN amount_paise ELSE 0 END), 0)::text AS credits
+       FROM wallet_transactions`
+    );
+    assert.equal(ledgerCheck.rows[0].debits, ledgerCheck.rows[0].credits);
+  });
+
+  it('Hotel booking prevents double booking, issues Stay Pass, and refunds on cancellation', async () => {
+    const client = new TestClient(baseUrl);
+    await client.ensureCsrf();
+    await client.request('POST', '/api/auth/login', {
+      email: 'traveler@tourify.demo',
+      password: 'TourifyUser#2026',
+    });
+
+    const detail = await client.request<{
+      hotel: { id: string };
+      rooms: Array<{ id: string; total_inventory: number; price_paise: number }>;
+    }>('GET', '/api/hotels/azure-bay-resort-goa?checkIn=2027-06-01&checkOut=2027-06-03');
+    const suite = detail.data.rooms.find((r) => r.total_inventory === 3) || detail.data.rooms[0];
+
+    // Exceeding room inventory must fail with 409 Conflict
+    const overbook = await client.request('POST', '/api/hotels/book', {
+      hotelId: detail.data.hotel.id,
+      roomId: suite.id,
+      checkInDate: '2027-06-01',
+      checkOutDate: '2027-06-03',
+      guests: 2,
+      roomsCount: suite.total_inventory + 1,
+    });
+    assert.equal(overbook.status, 409);
+
+    // Valid booking succeeds and creates Stay Pass
+    const booked = await client.request<{ booking: { id: string }; stayPass: { pass_code: string } }>(
+      'POST',
+      '/api/hotels/book',
+      {
+        hotelId: detail.data.hotel.id,
+        roomId: suite.id,
+        checkInDate: '2027-06-01',
+        checkOutDate: '2027-06-03',
+        guests: 2,
+        roomsCount: 1,
+        idempotencyKey: 'test-hb-001',
+      }
+    );
+    assert.equal(booked.status, 201);
+    assert.ok(booked.data.stayPass.pass_code.startsWith('SP-'));
+
+    // Cancellation issues refund
+    const cancel = await client.request<{ ok: boolean; refundedPaise: number }>(
+      'POST',
+      `/api/hotels/bookings/${booked.data.booking.id}/cancel`
+    );
+    assert.equal(cancel.status, 200);
+    assert.ok(cancel.data.refundedPaise > 0);
+  });
+
+  it('QR pass verification blocks replay & tampering, and audit chain stays intact', async () => {
+    const userClient = new TestClient(baseUrl);
+    await userClient.ensureCsrf();
+    await userClient.request('POST', '/api/auth/login', {
+      email: 'traveler@tourify.demo',
+      password: 'TourifyUser#2026',
+    });
+
+    const bought = await userClient.request<{ pass: { qr_payload: string } }>('POST', '/api/passes/purchase', {
+      passType: 'ATTRACTION_ENTRY',
+      title: 'Test Fort Entry',
+      locationName: 'Jaipur',
+      validFrom: new Date().toISOString().slice(0, 10),
+      validDays: 2,
+    });
+    assert.equal(bought.status, 201);
+    const qr = bought.data.pass.qr_payload;
+
+    const adminClient = new TestClient(baseUrl);
+    await adminClient.ensureCsrf();
+    await adminClient.request('POST', '/api/auth/login', {
+      email: 'admin@tourify.demo',
+      password: 'TourifyAdmin#2026',
+    });
+
+    // Tampered signature rejected
+    const bad = await adminClient.request<{ result: string }>('POST', '/api/checkin/scan', {
+      qrPayload: `${qr.slice(0, -2)}ff`,
+      action: 'VERIFY',
+    });
+    assert.equal(bad.data.result, 'INVALID_SIGNATURE');
+
+    // First CHECK_IN succeeds
+    const first = await adminClient.request<{ valid: boolean; result: string }>('POST', '/api/checkin/scan', {
+      qrPayload: qr,
+      action: 'CHECK_IN',
+    });
+    assert.equal(first.data.valid, true);
+    assert.equal(first.data.result, 'VALID');
+
+    // Replay CHECK_IN is blocked
+    const replay = await adminClient.request<{ valid: boolean; result: string }>('POST', '/api/checkin/scan', {
+      qrPayload: qr,
+      action: 'CHECK_IN',
+    });
+    assert.equal(replay.data.valid, false);
+    assert.equal(replay.data.result, 'ALREADY_USED');
+
+    // Verify immutable SHA-256 audit log chain
+    const chain = await adminClient.request<{ valid: boolean; checked: number }>('GET', '/api/admin/audit-logs/verify');
+    assert.equal(chain.status, 200);
+    assert.equal(chain.data.valid, true);
+    assert.ok(chain.data.checked >= 5);
+  });
+
+  it('Database triggers enforce immutability on audit_logs and wallet_transactions', async () => {
+    await assert.rejects(async () => {
+      await db.query(`DELETE FROM audit_logs`);
+    });
+    await assert.rejects(async () => {
+      await db.query(`DELETE FROM wallet_transactions`);
+    });
+  });
+});

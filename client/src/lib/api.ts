@@ -1,0 +1,79 @@
+const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
+
+function getCookie(name: string): string | null {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  details?: unknown;
+  constructor(status: number, message: string, code = 'API_ERROR', details?: unknown) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+async function ensureCsrfCookie(): Promise<string> {
+  let token = getCookie('tourify_csrf');
+  if (!token) {
+    await fetch(`${BASE}/health`, { credentials: 'include' });
+    token = getCookie('tourify_csrf');
+  }
+  return token || '';
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
+  const headers: Record<string, string> = {
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(options.headers as Record<string, string> | undefined),
+  };
+
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const csrf = await ensureCsrfCookie();
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+  }
+
+  const res = await fetch(`${BASE}${path}`, {
+    ...options,
+    method,
+    headers,
+    credentials: 'include',
+  });
+
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = text;
+  }
+
+  if (!res.ok) {
+    const errBody = (data as { error?: { message?: string; code?: string; details?: unknown } })?.error;
+    throw new ApiError(
+      res.status,
+      errBody?.message || `Request failed (${res.status})`,
+      errBody?.code || 'API_ERROR',
+      errBody?.details
+    );
+  }
+
+  return data as T;
+}
+
+export const api = {
+  get: <T>(path: string) => apiRequest<T>(path),
+  post: <T>(path: string, body?: unknown) =>
+    apiRequest<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }),
+  patch: <T>(path: string, body?: unknown) =>
+    apiRequest<T>(path, { method: 'PATCH', body: body !== undefined ? JSON.stringify(body) : undefined }),
+  delete: <T>(path: string) => apiRequest<T>(path, { method: 'DELETE' }),
+};

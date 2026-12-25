@@ -1,0 +1,19 @@
+{
+  "name": "tourify-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TOURIFY — Smart Tour & Travel Planning Platform (Full-Stack TypeScript Monorepo)",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "db:migrate": "npm --prefix server run db:migrate",
+    "db:seed": "npm --prefix server run db:seed",
+    "test": "npm --prefix server test",
+    "typecheck": "npm --prefix server run typecheck && npm --prefix client run typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

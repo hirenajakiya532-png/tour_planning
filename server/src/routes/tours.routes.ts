@@ -1,0 +1,239 @@
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import { z } from 'zod';
+import { db, withTransaction } from '../db/client.js';
+import { requireAuth } from '../middleware/auth.js';
+import { assertUuid, validateBody } from '../middleware/validate.js';
+import { generateCode } from '../utils/crypto.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js';
+import { creditWalletTx, debitWalletTx, SYSTEM_ACCOUNTS } from '../services/wallet.service.js';
+import { createEntryPassTx } from '../services/pass.service.js';
+import { logAudit, reqMeta } from '../services/audit.service.js';
+import { sendFirebaseNotification } from '../services/firebase.service.js';
+
+export const toursRouter = Router();
+
+const GST_RATE = 0.05; // 5% GST on tour packages
+
+const bookTourSchema = z.object({
+  tourPackageId: z.string().uuid(),
+  travelDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  travelers: z.number().int().min(1).max(20),
+  idempotencyKey: z.string().min(8).max(120).optional(),
+});
+
+toursRouter.get('/', async (req, res, next) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    const trending = req.query.trending === 'true';
+    const params: unknown[] = [];
+    const clauses = ['t.is_active = TRUE'];
+
+    if (q) {
+      params.push(`%${q}%`);
+      clauses.push(`(t.title ILIKE $${params.length} OR t.summary ILIKE $${params.length} OR d.name ILIKE $${params.length})`);
+    }
+    if (trending) clauses.push('t.is_trending = TRUE');
+
+    const rows = await db.query(
+      `SELECT t.*, d.name AS destination_name, d.city, d.slug AS destination_slug
+       FROM tour_packages t JOIN destinations d ON d.id = t.destination_id
+       WHERE ${clauses.join(' AND ')}
+       ORDER BY t.is_trending DESC, t.rating DESC`,
+      params
+    );
+    res.json({ tours: rows.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+toursRouter.get('/my-bookings', requireAuth, async (req, res, next) => {
+  try {
+    const rows = await db.query(
+      `SELECT tb.*, t.title, t.duration_days, t.transport_info, t.image_url, d.city, d.name AS destination_name
+       FROM tour_bookings tb
+       JOIN tour_packages t ON t.id = tb.tour_package_id
+       JOIN destinations d ON d.id = t.destination_id
+       WHERE tb.user_id = $1
+       ORDER BY tb.created_at DESC`,
+      [req.user!.id]
+    );
+    res.json({ bookings: rows.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+toursRouter.post('/book', requireAuth, validateBody(bookTourSchema), async (req, res, next) => {
+  try {
+    const { tourPackageId, travelDate, travelers, idempotencyKey } = req.body;
+    const meta = reqMeta(req);
+
+    const out = await withTransaction(async (tx) => {
+      const pkgRes = await tx.query<{
+        id: string;
+        title: string;
+        price_paise: number;
+        duration_days: number;
+        max_group_size: number;
+        destination_name: string;
+      }>(
+        `SELECT t.*, d.name AS destination_name
+         FROM tour_packages t JOIN destinations d ON d.id = t.destination_id
+         WHERE t.id = $1 AND t.is_active = TRUE
+         FOR UPDATE`,
+        [tourPackageId]
+      );
+      if (pkgRes.rowCount === 0) throw new NotFoundError('Tour package not found.');
+      const pkg = pkgRes.rows[0];
+
+      const bookedRes = await tx.query<{ cnt: string }>(
+        `SELECT COALESCE(SUM(travelers), 0)::text AS cnt
+         FROM tour_bookings
+         WHERE tour_package_id = $1 AND travel_date = $2::date AND status = 'CONFIRMED'`,
+        [tourPackageId, travelDate]
+      );
+      const remaining = Number(pkg.max_group_size) - Number(bookedRes.rows[0].cnt);
+      if (travelers > remaining) {
+        throw new ConflictError(`Only ${Math.max(0, remaining)} seat(s) left for ${travelDate}.`);
+      }
+
+      const subtotalPaise = Number(pkg.price_paise) * travelers;
+      const taxPaise = Math.round(subtotalPaise * GST_RATE);
+      const totalPaise = subtotalPaise + taxPaise;
+
+      const bookingId = crypto.randomUUID();
+      const bookingCode = generateCode('TBK');
+
+      const walletRes = await debitWalletTx(tx, {
+        userId: req.user!.id,
+        amountPaise: totalPaise,
+        category: 'TOUR_BOOKING',
+        referenceType: 'TOUR_BOOKING',
+        referenceId: bookingId,
+        description: `Tour booking ${bookingCode}: ${pkg.title} (${travelers} travelers)`,
+        idempotencyKey: idempotencyKey ? `tb:${idempotencyKey}` : undefined,
+      });
+
+      await tx.query(
+        `INSERT INTO tour_bookings
+         (id, booking_code, user_id, tour_package_id, travel_date, travelers, subtotal_paise, tax_paise, total_paise, status, payment_status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'CONFIRMED','PAID')`,
+        [bookingId, bookingCode, req.user!.id, tourPackageId, travelDate, travelers, subtotalPaise, taxPaise, totalPaise]
+      );
+      const bookingRes = await tx.query('SELECT * FROM tour_bookings WHERE id = $1', [bookingId]);
+
+      const validFrom = new Date(`${travelDate}T00:00:00Z`).toISOString();
+      const validUntil = new Date(
+        new Date(`${travelDate}T23:59:59Z`).getTime() + (Number(pkg.duration_days) - 1) * 86400_000
+      ).toISOString();
+
+      const entryPass = await createEntryPassTx(tx, {
+        userId: req.user!.id,
+        passType: 'TOUR_PACKAGE',
+        referenceType: 'TOUR_BOOKING',
+        referenceId: bookingId,
+        holderName: req.user!.fullName,
+        title: pkg.title,
+        locationName: pkg.destination_name,
+        validFrom,
+        validUntil,
+        pricePaise: totalPaise,
+      });
+
+      await logAudit(
+        {
+          userId: req.user!.id,
+          action: 'TOUR_BOOKING_CREATED',
+          entityType: 'TOUR_BOOKING',
+          entityId: bookingId,
+          status: 'SUCCESS',
+          ...meta,
+          metadata: { bookingCode, totalPaise, travelers },
+        },
+        tx
+      );
+
+      await tx.query(
+        `INSERT INTO notifications (id, user_id, category, title, message, metadata)
+         VALUES ($1,$2,'BOOKING',$3,$4,$5::jsonb)`,
+        [
+          crypto.randomUUID(),
+          req.user!.id,
+          `Tour Confirmed: ${bookingCode}`,
+          `${pkg.title} on ${travelDate} for ${travelers} traveler(s). Your QR pass is ready.`,
+          JSON.stringify({ bookingCode }),
+        ]
+      );
+
+      return { booking: bookingRes.rows[0], entryPass, newBalancePaise: walletRes.balancePaise };
+    });
+
+    const tbRow = out.booking as { booking_code: string };
+    sendFirebaseNotification({
+      userId: req.user!.id,
+      title: `Tour Confirmed: ${tbRow.booking_code}`,
+      body: `Your tour on ${travelDate} is confirmed. Open Passes for your QR ticket.`,
+      category: 'BOOKING',
+      data: { bookingCode: tbRow.booking_code },
+    }).catch(() => {});
+
+    res.status(201).json(out);
+  } catch (err) {
+    next(err);
+  }
+});
+
+toursRouter.post('/bookings/:id/cancel', requireAuth, async (req, res, next) => {
+  try {
+    const id = assertUuid(String(req.params.id));
+    const meta = reqMeta(req);
+    const out = await withTransaction(async (tx) => {
+      const bRes = await tx.query<{
+        id: string;
+        booking_code: string;
+        user_id: string;
+        status: string;
+        total_paise: number;
+      }>('SELECT * FROM tour_bookings WHERE id = $1 FOR UPDATE', [id]);
+      if (bRes.rowCount === 0) throw new NotFoundError('Tour booking not found.');
+      const booking = bRes.rows[0];
+      if (booking.user_id !== req.user!.id && req.user!.role !== 'SUPER_ADMIN') throw new ForbiddenError();
+      if (booking.status !== 'CONFIRMED') throw new ConflictError(`Cannot cancel status ${booking.status}`);
+
+      await tx.query(
+        `UPDATE tour_bookings SET status = 'CANCELLED', payment_status = 'REFUNDED', cancelled_at = NOW() WHERE id = $1`,
+        [id]
+      );
+      await tx.query(`UPDATE entry_passes SET status = 'REVOKED' WHERE reference_id = $1 AND reference_type = 'TOUR_BOOKING'`, [id]);
+
+      const walletRes = await creditWalletTx(tx, {
+        userId: booking.user_id,
+        amountPaise: Number(booking.total_paise),
+        sourceAccount: SYSTEM_ACCOUNTS.REFUND_POOL,
+        category: 'BOOKING_REFUND',
+        referenceType: 'TOUR_BOOKING',
+        referenceId: id,
+        description: `Refund for cancelled tour ${booking.booking_code}`,
+        idempotencyKey: `refund:tb:${id}`,
+      });
+
+      await logAudit(
+        {
+          userId: req.user!.id,
+          action: 'TOUR_BOOKING_CANCELLED',
+          entityType: 'TOUR_BOOKING',
+          entityId: id,
+          status: 'SUCCESS',
+          ...meta,
+        },
+        tx
+      );
+      return { ok: true, refundedPaise: Number(booking.total_paise), newBalancePaise: walletRes.balancePaise };
+    });
+    res.json(out);
+  } catch (err) {
+    next(err);
+  }
+});
