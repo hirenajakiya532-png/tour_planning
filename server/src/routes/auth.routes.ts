@@ -51,9 +51,21 @@ const registerSchema = z.object({
     .regex(/^\d{10}$/, 'Mobile number must be exactly 10 digits'),
   password: passwordPolicy,
   accountType: z.enum(['CUSTOMER', 'HOTEL_ADMIN', 'TOUR_OPERATOR']).optional().default('CUSTOMER'),
-  // Optional hostel/hotel profile created immediately during HOTEL_ADMIN registration
-  hotelName: z.string().trim().min(2).max(160).optional(),
-  hotelCity: z.string().trim().min(2).max(100).optional(),
+  // Optional hotel profile created immediately during HOTEL_ADMIN registration
+  hotelName: z
+    .string()
+    .trim()
+    .min(2, 'Hotel name must be at least 2 characters')
+    .max(160)
+    .regex(/^[A-Za-z\s]+$/, 'Hotel name can only contain letters and spaces')
+    .optional(),
+  hotelCity: z
+    .string()
+    .trim()
+    .min(2, 'City must be at least 2 characters')
+    .max(100)
+    .regex(/^[A-Za-z\s]+$/, 'City can only contain letters and spaces')
+    .optional(),
   hotelAddress: z.string().trim().min(5).max(300).optional(),
   hotelContactPhone: z
     .string()
@@ -61,8 +73,20 @@ const registerSchema = z.object({
     .regex(/^\d{10}$/, 'Hotel contact number must be exactly 10 digits')
     .optional(),
   // Optional tour package created immediately during TOUR_OPERATOR registration
-  tourTitle: z.string().trim().min(3).max(180).optional(),
-  tourCity: z.string().trim().min(2).max(100).optional(),
+  tourTitle: z
+    .string()
+    .trim()
+    .min(3, 'Tour name must be at least 3 characters')
+    .max(180)
+    .regex(/^[A-Za-z\s]+$/, 'Tour name can only contain letters and spaces')
+    .optional(),
+  tourCity: z
+    .string()
+    .trim()
+    .min(2, 'City must be at least 2 characters')
+    .max(100)
+    .regex(/^[A-Za-z\s]+$/, 'City can only contain letters and spaces')
+    .optional(),
   tourDurationDays: z.number().int().min(1).max(30).optional(),
   tourPriceInr: z.number().min(100).max(500_000).optional(),
   tourTransport: z.string().trim().min(2).max(160).optional(),
@@ -130,7 +154,7 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
     const meta = reqMeta(req);
 
     if (accountType === 'HOTEL_ADMIN' && (!hotelName || !hotelCity || !hotelAddress)) {
-      throw new BadRequestError('Please enter Hostel/Hotel name, city, and full location address.');
+      throw new BadRequestError('Please enter Hotel name, city, and full location address.');
     }
     if (accountType === 'TOUR_OPERATOR' && (!tourTitle || !tourCity)) {
       throw new BadRequestError('Please enter your Tour Package title and destination city.');

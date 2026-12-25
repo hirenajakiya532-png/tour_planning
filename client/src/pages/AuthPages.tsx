@@ -194,18 +194,30 @@ export function RegisterPage() {
       return;
     }
     if (accountType === 'HOTEL_ADMIN') {
-      if (hotelName.trim().length < 2 || hotelCity.trim().length < 2 || hotelAddress.trim().length < 5) {
-        setError('Please enter your Hostel/Hotel Name, City, and full Location Address.');
+      if (hotelName.trim().length < 2 || !NAME_REGEX.test(hotelName.trim())) {
+        setError('Hotel name must contain letters only (minimum 2 characters).');
+        return;
+      }
+      if (hotelCity.trim().length < 2 || !NAME_REGEX.test(hotelCity.trim())) {
+        setError('City must contain letters only (minimum 2 characters).');
+        return;
+      }
+      if (hotelAddress.trim().length < 5) {
+        setError('Please enter the full Hotel location address.');
         return;
       }
       if (hotelContactPhone && !PHONE_REGEX.test(hotelContactPhone)) {
-        setError('Hostel contact number must be exactly 10 digits.');
+        setError('Hotel contact number must be exactly 10 digits.');
         return;
       }
     }
     if (accountType === 'TOUR_OPERATOR') {
-      if (tourTitle.trim().length < 3 || tourCity.trim().length < 2) {
-        setError('Please enter your Tour Package Title and Destination City.');
+      if (tourTitle.trim().length < 3 || !NAME_REGEX.test(tourTitle.trim())) {
+        setError('Tour name must contain letters only (minimum 3 characters).');
+        return;
+      }
+      if (tourCity.trim().length < 2 || !NAME_REGEX.test(tourCity.trim())) {
+        setError('Destination city must contain letters only (minimum 2 characters).');
         return;
       }
     }
@@ -365,7 +377,7 @@ export function RegisterPage() {
                       : 'border-slate-200 text-slate-500 dark:border-navy-700'
                   }`}
                 >
-                  Hotel / Hostel
+                  Hotel
                 </button>
                 <button
                   type="button"
@@ -426,25 +438,29 @@ export function RegisterPage() {
             {accountType === 'HOTEL_ADMIN' && (
               <div className="space-y-3 rounded-2xl border border-orange-200 bg-orange-50/60 p-4 dark:border-orange-900/50 dark:bg-orange-950/20">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-orange-700 dark:text-orange-300">
-                  Hotel / Hostel Details (Shown to Guests)
+                  Hotel Details (Shown to Guests)
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Hostel / Hotel Name</label>
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Hotel Name (letters only)</label>
                   <input
                     required
                     value={hotelName}
-                    onChange={(e) => setHotelName(e.target.value)}
+                    onChange={(e) => setHotelName(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
+                    pattern="[A-Za-z\s]{2,160}"
+                    title="Only letters and spaces are allowed"
                     className="input-field mt-1 text-sm"
-                    placeholder="e.g. Sunrise Backpacker Hostel"
+                    placeholder="e.g. Sunrise Grand Hotel"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">City</label>
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">City (letters only)</label>
                     <input
                       required
                       value={hotelCity}
-                      onChange={(e) => setHotelCity(e.target.value)}
+                      onChange={(e) => setHotelCity(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
+                      pattern="[A-Za-z\s]{2,100}"
+                      title="Only letters and spaces are allowed"
                       className="input-field mt-1 text-sm"
                       placeholder="e.g. Goa"
                     />
@@ -480,22 +496,26 @@ export function RegisterPage() {
                   Tour Package Details (Shown to Clients)
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Tour Package Title</label>
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Tour Package Name (letters only)</label>
                   <input
                     required
                     value={tourTitle}
-                    onChange={(e) => setTourTitle(e.target.value)}
+                    onChange={(e) => setTourTitle(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
+                    pattern="[A-Za-z\s]{3,180}"
+                    title="Only letters and spaces are allowed"
                     className="input-field mt-1 text-sm"
-                    placeholder="e.g. Goa Beach & Heritage 3-Day Tour"
+                    placeholder="e.g. Goa Beach Heritage Tour"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Destination City</label>
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Destination City (letters only)</label>
                     <input
                       required
                       value={tourCity}
-                      onChange={(e) => setTourCity(e.target.value)}
+                      onChange={(e) => setTourCity(e.target.value.replace(/[^A-Za-z\s]/g, ''))}
+                      pattern="[A-Za-z\s]{2,100}"
+                      title="Only letters and spaces are allowed"
                       className="input-field mt-1 text-sm"
                       placeholder="e.g. Goa"
                     />
