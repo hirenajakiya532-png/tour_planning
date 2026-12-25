@@ -18,13 +18,16 @@ import {
   Camera,
   CameraOff,
   Ticket,
+  Bell,
+  Send,
+  ImagePlus,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDate, formatInrFromPaise, statusBadgeClass } from '../lib/utils';
 import { PartnerShell } from '../components/layout/PartnerShell';
 
-type Tab = 'overview' | 'tours' | 'requests' | 'scanner';
+type Tab = 'overview' | 'tours' | 'requests' | 'scanner' | 'notify';
 
 interface BarcodeDetectorLike {
   detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
@@ -35,9 +38,9 @@ export function TourPortalPage() {
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>('overview');
 
-  // Create Tour Form
+  // Create Tour Form (Free-text destination name — no dropdown restriction!)
   const [title, setTitle] = useState('');
-  const [destinationSlug, setDestinationSlug] = useState('goa');
+  const [destinationName, setDestinationName] = useState('');
   const [durationDays, setDurationDays] = useState(3);
   const [priceInr, setPriceInr] = useState('7500');
   const [maxGroupSize, setMaxGroupSize] = useState(15);
@@ -46,6 +49,12 @@ export function TourPortalPage() {
   const [highlightsText, setHighlightsText] = useState('');
   const [inclusionsText, setInclusionsText] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+
+  // Notify Clients State (Tour Operator's own clients ONLY)
+  const [notifyTourId, setNotifyTourId] = useState('');
+  const [notifyClientId, setNotifyClientId] = useState('');
+  const [notifyTitle, setNotifyTitle] = useState('');
+  const [notifyMessage, setNotifyMessage] = useState('');
 
   // QR Scanner State
   const [qrInput, setQrInput] = useState('');
@@ -73,7 +82,7 @@ export function TourPortalPage() {
   const createTour = useMutation({
     mutationFn: () =>
       api.post('/tours', {
-        destinationSlug,
+        destinationName: destinationName.trim(),
         title,
         summary,
         durationDays,
@@ -86,6 +95,7 @@ export function TourPortalPage() {
       }),
     onSuccess: () => {
       setTitle('');
+      setDestinationName('');
       setSummary('');
       setHighlightsText('');
       setInclusionsText('');
@@ -95,6 +105,22 @@ export function TourPortalPage() {
       notify('Tour package published live!', 'success');
     },
     onError: (e) => notify(e instanceof ApiError ? e.message : 'Failed to create tour', 'warning'),
+  });
+
+  const sendClientAlert = useMutation({
+    mutationFn: () =>
+      api.post<{ notifiedCount: number; tourTitle: string }>('/tours/operator/notify-clients', {
+        tourPackageId: notifyTourId || String(tours[0]?.id || ''),
+        title: notifyTitle.trim(),
+        message: notifyMessage.trim(),
+        clientUserId: notifyClientId || undefined,
+      }),
+    onSuccess: (res) => {
+      setNotifyTitle('');
+      setNotifyMessage('');
+      notify(`Notification sent to ${res.notifiedCount} client(s) of ${res.tourTitle}!`, 'success');
+    },
+    onError: (e) => notify(e instanceof ApiError ? e.message : 'Failed to notify clients', 'warning'),
   });
 
   const scanQr = useMutation({
@@ -189,7 +215,6 @@ export function TourPortalPage() {
 
   const tours = portalQ.data?.tours || [];
   const requests = portalQ.data?.clientRequests || [];
-  const destinations = portalQ.data?.destinations || [];
   const walletBalancePaise = portalQ.data?.walletBalancePaise ?? 0;
   const activeQrCount = requests.filter((r) => r.pass_status === 'ACTIVE').length;
   const completedCount = requests.filter((r) => r.pass_status === 'USED').length;
@@ -218,6 +243,7 @@ export function TourPortalPage() {
         { key: 'tours', label: 'My Tours & Pricing', icon: Compass, badge: tours.length },
         { key: 'requests', label: 'Client Requests', icon: Users, badge: requests.length },
         { key: 'scanner', label: 'Scan Client QR', icon: ScanLine },
+        { key: 'notify', label: 'Notify Clients', icon: Bell },
       ]}
     >
       {/* OVERVIEW TAB */}
@@ -246,7 +272,17 @@ export function TourPortalPage() {
               </span>
               <div>
                 <div className="font-display font-bold text-navy-900 dark:text-white">Add Tour Package & Price</div>
-                <div className="text-xs text-slate-500">Publish itinerary, transport & inclusions</div>
+                <div className="text-xs text-slate-500">Type any location, add photo & inclusions</div>
+              </div>
+            </button>
+
+            <button onClick={() => setTab('notify')} className="card-surface p-5 text-left flex items-center gap-4 hover:border-orange-400">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500 text-white shrink-0">
+                <Bell className="h-6 w-6" />
+              </span>
+              <div>
+                <div className="font-display font-bold text-navy-900 dark:text-white">Notify My Clients</div>
+                <div className="text-xs text-slate-500">Send pickup alerts & tour updates</div>
               </div>
             </button>
           </div>
@@ -296,9 +332,7 @@ export function TourPortalPage() {
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <input required value={title} onChange={(e) => setTitle(e.target.value)} className="input-field text-sm" placeholder="Tour package title" />
-              <select value={destinationSlug} onChange={(e) => setDestinationSlug(e.target.value)} className="input-field text-sm">
-                {destinations.map((d) => <option key={d.slug} value={d.slug}>{d.name}</option>)}
-              </select>
+              <input required value={destinationName} onChange={(e) => setDestinationName(e.target.value)} className="input-field text-sm" placeholder="Type any destination / city name (e.g. Dwarka, Goa, Manali)" />
               <input type="number" min={1} max={30} value={durationDays} onChange={(e) => setDurationDays(Number(e.target.value))} className="input-field text-sm" placeholder="Duration (days)" />
               <input type="number" min={100} value={priceInr} onChange={(e) => setPriceInr(e.target.value)} className="input-field text-sm" placeholder="Price ₹ / person" />
               <input type="number" min={1} max={100} value={maxGroupSize} onChange={(e) => setMaxGroupSize(Number(e.target.value))} className="input-field text-sm" placeholder="Max group size" />
@@ -306,7 +340,20 @@ export function TourPortalPage() {
               <textarea required rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} className="input-field text-sm sm:col-span-2" placeholder="Full tour itinerary / summary" />
               <input value={highlightsText} onChange={(e) => setHighlightsText(e.target.value)} className="input-field text-sm" placeholder="Highlights (comma-separated)" />
               <input value={inclusionsText} onChange={(e) => setInclusionsText(e.target.value)} className="input-field text-sm" placeholder="Inclusions (comma-separated)" />
-              <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="input-field text-sm sm:col-span-2" placeholder="Photo URL (optional)" />
+              <div className="sm:col-span-2 space-y-2">
+                <label className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
+                  <ImagePlus className="h-4 w-4 text-sky-500" /> Tour Photo URL (optional)
+                </label>
+                <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="input-field text-sm" placeholder="https://example.com/tour-photo.jpg" />
+                {imageUrl.trim() && (
+                  <img
+                    src={imageUrl.trim()}
+                    alt="Tour preview"
+                    className="h-36 w-full max-w-sm rounded-2xl object-cover border border-slate-200 dark:border-navy-700"
+                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                  />
+                )}
+              </div>
             </div>
             <button disabled={createTour.isPending} className="btn-accent">
               {createTour.isPending ? 'Publishing...' : 'Publish Tour Package'}
@@ -466,6 +513,60 @@ export function TourPortalPage() {
               </div>
             )}
           </div>
+        </div>
+      )}
+      {/* NOTIFY CLIENTS TAB */}
+      {tab === 'notify' && (
+        <div className="card-surface p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <Bell className="h-5 w-5 text-orange-500" />
+            <h2 className="font-display text-xl font-bold text-navy-900 dark:text-white">
+              Send Notification to Your Tour Clients Only
+            </h2>
+          </div>
+          <p className="text-xs text-slate-500">
+            Messages are sent exclusively to clients who booked your selected tour (saved in-app + Firebase push).
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="text-xs font-semibold text-slate-500">Select Tour Package</label>
+              <select
+                value={notifyTourId || String(tours[0]?.id || '')}
+                onChange={(e) => {
+                  setNotifyTourId(e.target.value);
+                  setNotifyClientId('');
+                }}
+                className="input-field mt-1 text-xs"
+              >
+                {tours.map((t) => (
+                  <option key={String(t.id)} value={String(t.id)}>{String(t.title)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-500">Recipient</label>
+              <select value={notifyClientId} onChange={(e) => setNotifyClientId(e.target.value)} className="input-field mt-1 text-xs">
+                <option value="">All Clients of This Tour</option>
+                {Array.from(
+                  new Map(
+                    requests
+                      .filter((r) => String(r.tour_package_id) === (notifyTourId || String(tours[0]?.id || '')))
+                      .map((r) => [String(r.user_id), String(r.client_name)])
+                  ).entries()
+                ).map(([uid, cname]) => <option key={uid} value={uid}>{cname}</option>)}
+              </select>
+            </div>
+          </div>
+          <input value={notifyTitle} onChange={(e) => setNotifyTitle(e.target.value)} placeholder="Notification title (e.g. Pickup time updated to 7:00 AM)" className="input-field text-sm" />
+          <textarea rows={3} value={notifyMessage} onChange={(e) => setNotifyMessage(e.target.value)} placeholder="Write your message for your tour clients..." className="input-field text-sm" />
+          <button
+            onClick={() => sendClientAlert.mutate()}
+            disabled={sendClientAlert.isPending || !notifyTitle.trim() || !notifyMessage.trim() || tours.length === 0}
+            className="btn-accent"
+          >
+            <Send className="h-4 w-4" />
+            {sendClientAlert.isPending ? 'Sending...' : 'Send Notification'}
+          </button>
         </div>
       )}
     </PartnerShell>

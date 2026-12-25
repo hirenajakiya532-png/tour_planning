@@ -617,5 +617,30 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
 
     const paidPortal = await op.request<{ walletBalancePaise: number }>('GET', '/api/tours/operator/my-tours');
     assert.equal(paidPortal.data.walletBalancePaise, scanRes.data.ownerPayoutPaise);
+
+    // Operator can create a tour with ANY free-text destination name (no preset dropdown required)
+    const customTour = await op.request<{ tour: { destination_name: string } }>('POST', '/api/tours', {
+      destinationName: 'Dwarka & Somnath',
+      title: 'Dwarka Temple Coastal Circuit',
+      summary: 'Two days covering Dwarka temple, Bet Dwarka ferry, and Somnath sunset aarti.',
+      durationDays: 2,
+      priceInr: 4200,
+      transportInfo: 'AC Coach + Guide',
+    });
+    assert.equal(customTour.status, 201);
+    assert.equal(customTour.data.tour.destination_name, 'Dwarka & Somnath');
+
+    // Operator sends notification ONLY to clients who booked their tour
+    const notifyRes = await op.request<{ ok: boolean; notifiedCount: number }>(
+      'POST',
+      '/api/tours/operator/notify-clients',
+      {
+        tourPackageId: createdTour.id,
+        title: 'Pickup Reminder',
+        message: 'Your 4x4 jeep leaves at 6:00 AM sharp from the main gate.',
+      }
+    );
+    assert.equal(notifyRes.status, 200);
+    assert.equal(notifyRes.data.notifiedCount, 1);
   });
 });

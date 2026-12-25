@@ -10,6 +10,7 @@ import { creditWalletTx, debitWalletTx, ensureWallet, SYSTEM_ACCOUNTS } from '..
 import { createEntryPassTx } from '../services/pass.service.js';
 import { logAudit, reqMeta } from '../services/audit.service.js';
 import { sendFirebaseNotification } from '../services/firebase.service.js';
+import { realtime } from '../services/realtime.service.js';
 
 export const toursRouter = Router();
 
@@ -49,7 +50,8 @@ toursRouter.get('/', async (req, res, next) => {
 });
 
 const createTourSchema = z.object({
-  destinationSlug: z.string().min(2).max(100),
+  destinationSlug: z.string().min(2).max(100).optional(),
+  destinationName: z.string().trim().min(2).max(140).optional(),
   title: z.string().trim().min(4).max(180),
   summary: z.string().trim().min(10).max(1200),
   durationDays: z.number().int().min(1).max(30),
@@ -66,11 +68,43 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
   try {
     const b = req.body;
     const meta = reqMeta(req);
-    const destRes = await db.query<{ id: string }>(
-      'SELECT id FROM destinations WHERE slug = $1',
-      [b.destinationSlug]
-    );
-    if (destRes.rowCount === 0) throw new NotFoundError('Selected destination not found.');
+    const desiredName = (b.destinationName || b.destinationSlug || '').trim();
+    if (!desiredName) {
+      throw new NotFoundError('Please enter a destination name.');
+    }
+
+    // Match existing destination by slug, name, or city; otherwise auto-create so ANY typed name works!
+    let destId: string;
+    const destRes = b.destinationSlug
+      ? await db.query<{ id: string }>('SELECT id FROM destinations WHERE slug = $1', [b.destinationSlug])
+      : await db.query<{ id: string }>(
+          'SELECT id FROM destinations WHERE name ILIKE $1 OR city ILIKE $1 OR slug ILIKE $1 LIMIT 1',
+          [desiredName]
+        );
+
+    if (destRes.rowCount > 0) {
+      destId = destRes.rows[0].id;
+    } else {
+      destId = crypto.randomUUID();
+      const destSlug = `${desiredName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${destId.slice(0, 5)}`;
+      const fallbackImg =
+        b.imageUrl ||
+        'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1000&q=80';
+      await db.query(
+        `INSERT INTO destinations
+         (id, slug, name, city, state, country, category, description, best_season, avg_budget_inr, rating, review_count, latitude, longitude, image_url, is_popular, data_source)
+         VALUES ($1,$2,$3,$4,'India','India','Tour',$5,'All Year',$6,4.6,0,22.9734,78.6569,$7,FALSE,'PARTNER_CREATED')`,
+        [
+          destId,
+          destSlug,
+          desiredName,
+          desiredName,
+          `Tours & travel experiences in ${desiredName}.`,
+          Math.max(1000, Math.round(b.priceInr)),
+          fallbackImg,
+        ]
+      );
+    }
 
     const id = crypto.randomUUID();
     const slug = `${b.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${id.slice(0, 6)}`;
@@ -85,7 +119,7 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,$13,4.8,0,$14,TRUE)`,
       [
         id,
-        destRes.rows[0].id,
+        destId,
         req.user!.id,
         slug,
         b.title,
@@ -115,7 +149,7 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
       entityId: id,
       status: 'SUCCESS',
       ...meta,
-      metadata: { title: b.title, pricePaise, durationDays: b.durationDays },
+      metadata: { title: b.title, destination: desiredName, pricePaise, durationDays: b.durationDays },
     });
 
     res.status(201).json({ tour: created.rows[0] });
@@ -123,6 +157,94 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
     next(err);
   }
 });
+
+/**
+ * Send notification ONLY to clients who booked this Tour Operator's specific tour.
+ */
+toursRouter.post(
+  '/operator/notify-clients',
+  requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'),
+  validateBody(
+    z.object({
+      tourPackageId: z.string().uuid(),
+      title: z.string().trim().min(3).max(120),
+      message: z.string().trim().min(5).max(800),
+      clientUserId: z.string().uuid().optional(),
+    })
+  ),
+  async (req, res, next) => {
+    try {
+      const { tourPackageId, title, message, clientUserId } = req.body;
+      const tRes = await db.query<{ id: string; title: string; operator_id: string | null }>(
+        'SELECT id, title, operator_id FROM tour_packages WHERE id = $1',
+        [tourPackageId]
+      );
+      if (tRes.rowCount === 0) throw new NotFoundError('Tour package not found.');
+      const tour = tRes.rows[0];
+      if (req.user!.role !== 'SUPER_ADMIN' && tour.operator_id !== req.user!.id) {
+        throw new ForbiddenError('You can only notify clients who booked your own tour.');
+      }
+
+      const clientsRes = clientUserId
+        ? await db.query<{ user_id: string }>(
+            'SELECT DISTINCT user_id FROM tour_bookings WHERE tour_package_id = $1 AND user_id = $2',
+            [tourPackageId, clientUserId]
+          )
+        : await db.query<{ user_id: string }>(
+            'SELECT DISTINCT user_id FROM tour_bookings WHERE tour_package_id = $1',
+            [tourPackageId]
+          );
+
+      if (clientsRes.rowCount === 0) {
+        return res.status(404).json({
+          error: {
+            code: 'NO_CLIENTS',
+            message: clientUserId
+              ? 'Selected client has not booked this tour.'
+              : 'No clients have booked this tour yet.',
+          },
+        });
+      }
+
+      const fullTitle = `[${tour.title}] ${title}`;
+      for (const row of clientsRes.rows) {
+        await db.query(
+          `INSERT INTO notifications (id, user_id, category, title, message, metadata)
+           VALUES ($1,$2,'TOUR_MESSAGE',$3,$4,$5::jsonb)`,
+          [
+            crypto.randomUUID(),
+            row.user_id,
+            fullTitle,
+            message,
+            JSON.stringify({ tourPackageId, tourTitle: tour.title, senderId: req.user!.id }),
+          ]
+        );
+        realtime.sendToUser(row.user_id, 'wallet:updated', { description: fullTitle });
+        sendFirebaseNotification({
+          userId: row.user_id,
+          title: fullTitle,
+          body: message,
+          category: 'TOUR_MESSAGE',
+          data: { tourPackageId },
+        }).catch(() => {});
+      }
+
+      await logAudit({
+        userId: req.user!.id,
+        action: 'TOUR_CLIENT_NOTIFICATION_SENT',
+        entityType: 'TOUR_PACKAGE',
+        entityId: tourPackageId,
+        status: 'SUCCESS',
+        ...reqMeta(req),
+        metadata: { recipientCount: clientsRes.rows.length, singleClient: Boolean(clientUserId) },
+      });
+
+      res.json({ ok: true, notifiedCount: clientsRes.rows.length, tourTitle: tour.title });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 toursRouter.get('/operator/my-tours', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), async (req, res, next) => {
   try {

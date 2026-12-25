@@ -28,7 +28,7 @@ export function ToursPage() {
 
   // Create Tour Form Fields
   const [title, setTitle] = useState('');
-  const [destinationSlug, setDestinationSlug] = useState('goa');
+  const [destinationName, setDestinationName] = useState('');
   const [durationDays, setDurationDays] = useState(3);
   const [priceInr, setPriceInr] = useState('8500');
   const [maxGroupSize, setMaxGroupSize] = useState(15);
@@ -47,16 +47,10 @@ export function ToursPage() {
     queryFn: () => api.get<{ tours: Tour[] }>('/tours'),
   });
 
-  const destsQ = useQuery({
-    queryKey: ['destinations-mini'],
-    queryFn: () => api.get<{ destinations: Array<{ slug: string; name: string }> }>('/destinations'),
-    enabled: canCreate && showCreate,
-  });
-
   const createTour = useMutation({
     mutationFn: () =>
       api.post('/tours', {
-        destinationSlug,
+        destinationName: destinationName.trim(),
         title,
         summary,
         durationDays,
@@ -75,6 +69,7 @@ export function ToursPage() {
       }),
     onSuccess: () => {
       setTitle('');
+      setDestinationName('');
       setSummary('');
       setHighlightsText('');
       setInclusionsText('');
@@ -143,12 +138,14 @@ export function ToursPage() {
               <input required value={title} onChange={(e) => setTitle(e.target.value)} className="input-field mt-1 text-sm" placeholder="e.g. Udaipur Lakes & Forts 3-Day Tour" />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-slate-500">Destination</label>
-              <select value={destinationSlug} onChange={(e) => setDestinationSlug(e.target.value)} className="input-field mt-1 text-sm">
-                {(destsQ.data?.destinations || []).map((d) => (
-                  <option key={d.slug} value={d.slug}>{d.name}</option>
-                ))}
-              </select>
+              <label className="text-[11px] font-semibold text-slate-500">Destination Name</label>
+              <input
+                required
+                value={destinationName}
+                onChange={(e) => setDestinationName(e.target.value)}
+                className="input-field mt-1 text-sm"
+                placeholder="Type any city or place"
+              />
             </div>
             <div>
               <label className="text-[11px] font-semibold text-slate-500">Duration (Days)</label>
