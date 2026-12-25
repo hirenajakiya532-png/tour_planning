@@ -62,6 +62,17 @@ export function DashboardPage() {
     enabled: Boolean(user),
   });
 
+  const cancelTour = useMutation({
+    mutationFn: (id: string) => api.post<{ refundedPaise: number }>(`/tours/bookings/${id}/cancel`),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['my-tour-bookings'] });
+      qc.invalidateQueries({ queryKey: ['my-passes'] });
+      qc.invalidateQueries({ queryKey: ['wallet'] });
+      notify(`Tour cancelled! Refunded ${formatInrFromPaise(res.refundedPaise)} to wallet.`, 'success');
+    },
+    onError: (e) => notify(e instanceof ApiError ? e.message : 'Cancel failed', 'warning'),
+  });
+
   const cancelHotel = useMutation({
     mutationFn: (id: string) => api.post<{ refundedPaise: number }>(`/hotels/bookings/${id}/cancel`),
     onSuccess: (res) => {
@@ -160,24 +171,57 @@ export function DashboardPage() {
       {/* Tour Bookings & Restaurant Reservations */}
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card-surface p-6">
-          <h2 className="font-display text-lg font-bold flex items-center gap-2 mb-4">
-            <Compass className="h-5 w-5 text-orange-500" /> Tour Bookings
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-display text-lg font-bold flex items-center gap-2">
+              <Compass className="h-5 w-5 text-orange-500" /> Tour Bookings
+            </h2>
+            <Link to="/tours" className="text-xs font-semibold text-sky-600 hover:underline">
+              Browse Tours →
+            </Link>
+          </div>
           <div className="space-y-3">
             {(tourBookingsQ.data?.bookings || []).map((t) => (
-              <div key={String(t.id)} className="rounded-xl border border-slate-200 p-3 flex justify-between text-xs dark:border-navy-700">
-                <div>
-                  <div className="font-mono font-bold text-sky-600">{String(t.booking_code)}</div>
-                  <div className="font-semibold text-navy-900 dark:text-white">{String(t.title)}</div>
-                  <div className="text-slate-500">{formatDate(String(t.travel_date))} · {String(t.travelers)} travelers</div>
-                </div>
-                <div className="text-right">
-                  <div className="font-bold">{formatInrFromPaise(t.total_paise as number)}</div>
-                  <span className={`inline-block mt-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass(String(t.status))}`}>{String(t.status)}</span>
+              <div key={String(t.id)} className="rounded-2xl border border-slate-200 p-3.5 flex gap-3 text-xs dark:border-navy-700">
+                {Boolean(t.image_url) && (
+                  <img src={String(t.image_url)} alt={String(t.title)} className="h-20 w-24 rounded-xl object-cover shrink-0 hidden sm:block" />
+                )}
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-sky-600">{String(t.booking_code)}</span>
+                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass(String(t.status))}`}>
+                      {String(t.status)}
+                    </span>
+                  </div>
+                  <div className="mt-1 font-display text-sm font-bold text-navy-900 dark:text-white truncate">{String(t.title)}</div>
+                  <div className="mt-0.5 text-slate-500">
+                    {String(t.destination_name)} · {String(t.duration_days)} Days · {String(t.travelers)} Traveler(s)
+                  </div>
+                  <div className="mt-0.5 text-slate-500 truncate">{String(t.transport_info)}</div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-navy-800">
+                    <div>
+                      <span className="text-slate-400">Travel: </span>
+                      <strong>{formatDate(String(t.travel_date))}</strong>
+                      <span className="ml-2 font-bold text-navy-900 dark:text-sky-300">{formatInrFromPaise(t.total_paise as number)}</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {Boolean(t.entry_pass_code) && (
+                        <Link to="/passes" className="font-bold text-sky-600 hover:underline">
+                          QR: {String(t.entry_pass_code)}
+                        </Link>
+                      )}
+                      {t.status === 'CONFIRMED' && (
+                        <button onClick={() => cancelTour.mutate(String(t.id))} className="font-semibold text-rose-600 hover:underline">
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             ))}
-            {(tourBookingsQ.data?.bookings || []).length === 0 && <p className="text-xs text-slate-400">No tour bookings yet.</p>}
+            {(tourBookingsQ.data?.bookings || []).length === 0 && (
+              <p className="text-xs text-slate-400">No tour bookings yet. Explore curated tours to book your first trip!</p>
+            )}
           </div>
         </section>
 

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db, withTransaction } from '../db/client.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 import { assertUuid, validateBody } from '../middleware/validate.js';
 import { generateCode } from '../utils/crypto.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js';
@@ -48,13 +48,92 @@ toursRouter.get('/', async (req, res, next) => {
   }
 });
 
+const createTourSchema = z.object({
+  destinationSlug: z.string().min(2).max(100),
+  title: z.string().trim().min(4).max(180),
+  summary: z.string().trim().min(10).max(1200),
+  durationDays: z.number().int().min(1).max(30),
+  priceInr: z.number().min(100).max(500_000),
+  maxGroupSize: z.number().int().min(1).max(100).default(15),
+  transportInfo: z.string().trim().min(3).max(160),
+  highlights: z.array(z.string().trim().min(1).max(80)).max(12).optional().default([]),
+  inclusions: z.array(z.string().trim().min(1).max(80)).max(12).optional().default([]),
+  imageUrl: z.string().url().optional(),
+  isTrending: z.boolean().optional().default(true),
+});
+
+toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(createTourSchema), async (req, res, next) => {
+  try {
+    const b = req.body;
+    const meta = reqMeta(req);
+    const destRes = await db.query<{ id: string }>(
+      'SELECT id FROM destinations WHERE slug = $1',
+      [b.destinationSlug]
+    );
+    if (destRes.rowCount === 0) throw new NotFoundError('Selected destination not found.');
+
+    const id = crypto.randomUUID();
+    const slug = `${b.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${id.slice(0, 6)}`;
+    const pricePaise = Math.round(b.priceInr * 100);
+    const img =
+      b.imageUrl ||
+      'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1000&q=80';
+
+    await db.query(
+      `INSERT INTO tour_packages
+       (id, destination_id, operator_id, slug, title, summary, duration_days, price_paise, max_group_size, highlights, inclusions, transport_info, image_url, rating, review_count, is_trending, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12,$13,4.8,0,$14,TRUE)`,
+      [
+        id,
+        destRes.rows[0].id,
+        req.user!.id,
+        slug,
+        b.title,
+        b.summary,
+        b.durationDays,
+        pricePaise,
+        b.maxGroupSize,
+        JSON.stringify(b.highlights),
+        JSON.stringify(b.inclusions),
+        b.transportInfo,
+        img,
+        b.isTrending,
+      ]
+    );
+
+    const created = await db.query(
+      `SELECT t.*, d.name AS destination_name, d.city, d.slug AS destination_slug
+       FROM tour_packages t JOIN destinations d ON d.id = t.destination_id
+       WHERE t.id = $1`,
+      [id]
+    );
+
+    await logAudit({
+      userId: req.user!.id,
+      action: 'TOUR_PACKAGE_CREATED',
+      entityType: 'TOUR_PACKAGE',
+      entityId: id,
+      status: 'SUCCESS',
+      ...meta,
+      metadata: { title: b.title, pricePaise, durationDays: b.durationDays },
+    });
+
+    res.status(201).json({ tour: created.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 toursRouter.get('/my-bookings', requireAuth, async (req, res, next) => {
   try {
     const rows = await db.query(
-      `SELECT tb.*, t.title, t.duration_days, t.transport_info, t.image_url, d.city, d.name AS destination_name
+      `SELECT tb.*, t.title, t.summary, t.duration_days, t.transport_info, t.image_url,
+              t.highlights, t.inclusions, d.city, d.name AS destination_name,
+              ep.pass_code AS entry_pass_code, ep.status AS pass_status
        FROM tour_bookings tb
        JOIN tour_packages t ON t.id = tb.tour_package_id
        JOIN destinations d ON d.id = t.destination_id
+       LEFT JOIN entry_passes ep ON ep.reference_type = 'TOUR_BOOKING' AND ep.reference_id = tb.id
        WHERE tb.user_id = $1
        ORDER BY tb.created_at DESC`,
       [req.user!.id]

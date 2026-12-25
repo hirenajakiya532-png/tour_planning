@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { Calendar, Bus, CheckCircle2, Star } from 'lucide-react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Calendar, Bus, CheckCircle2, Star, Plus, X, Users } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { addDaysIso, formatInrFromPaise, generateIdempotencyKey } from '../lib/utils';
@@ -24,11 +24,66 @@ interface Tour {
 export function ToursPage() {
   const [travelDate, setTravelDate] = useState(addDaysIso(14));
   const [travelers, setTravelers] = useState(2);
+  const [showCreate, setShowCreate] = useState(false);
+
+  // Create Tour Form Fields
+  const [title, setTitle] = useState('');
+  const [destinationSlug, setDestinationSlug] = useState('goa');
+  const [durationDays, setDurationDays] = useState(3);
+  const [priceInr, setPriceInr] = useState('8500');
+  const [maxGroupSize, setMaxGroupSize] = useState(15);
+  const [transportInfo, setTransportInfo] = useState('AC Coach + Local Guide');
+  const [summary, setSummary] = useState('');
+  const [highlightsText, setHighlightsText] = useState('');
+  const [inclusionsText, setInclusionsText] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+
   const { user, notify } = useAuth();
+  const qc = useQueryClient();
+  const canCreate = Boolean(user && ['TOUR_OPERATOR', 'SUPER_ADMIN'].includes(user.role));
 
   const toursQ = useQuery({
     queryKey: ['tours'],
     queryFn: () => api.get<{ tours: Tour[] }>('/tours'),
+  });
+
+  const destsQ = useQuery({
+    queryKey: ['destinations-mini'],
+    queryFn: () => api.get<{ destinations: Array<{ slug: string; name: string }> }>('/destinations'),
+    enabled: canCreate && showCreate,
+  });
+
+  const createTour = useMutation({
+    mutationFn: () =>
+      api.post('/tours', {
+        destinationSlug,
+        title,
+        summary,
+        durationDays,
+        priceInr: Number(priceInr),
+        maxGroupSize,
+        transportInfo,
+        highlights: highlightsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        inclusions: inclusionsText
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        imageUrl: imageUrl.trim() || undefined,
+      }),
+    onSuccess: () => {
+      setTitle('');
+      setSummary('');
+      setHighlightsText('');
+      setInclusionsText('');
+      setImageUrl('');
+      setShowCreate(false);
+      qc.invalidateQueries({ queryKey: ['tours'] });
+      notify('New tour package published!', 'success');
+    },
+    onError: (e) => notify(e instanceof ApiError ? e.message : 'Failed to create tour', 'warning'),
   });
 
   const bookTour = useMutation({
@@ -39,7 +94,11 @@ export function ToursPage() {
         travelers,
         idempotencyKey: generateIdempotencyKey('tour'),
       }),
-    onSuccess: (res) => notify(`Tour booked (${res.booking.booking_code})! QR Pass ${res.entryPass.pass_code} issued.`, 'success'),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['my-tour-bookings'] });
+      qc.invalidateQueries({ queryKey: ['wallet'] });
+      notify(`Tour booked (${res.booking.booking_code})! QR Pass ${res.entryPass.pass_code} added to Dashboard & Passes.`, 'success');
+    },
     onError: (e) => notify(e instanceof ApiError ? e.message : 'Booking failed', 'warning'),
   });
 
@@ -47,16 +106,90 @@ export function ToursPage() {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">Guided Packages + Transport</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+            Guided Packages + Transport
+          </span>
           <h1 className="mt-1 font-display text-3xl font-extrabold text-navy-900 dark:text-white">
             Curated Tour Packages
           </h1>
         </div>
-        <div className="flex gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center">
           <input type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} className="input-field text-xs w-40" />
           <input type="number" min={1} max={10} value={travelers} onChange={(e) => setTravelers(Number(e.target.value))} className="input-field text-xs w-24" placeholder="Guests" />
+          {canCreate && (
+            <button onClick={() => setShowCreate((s) => !s)} className={showCreate ? 'btn-secondary !py-2' : 'btn-primary !py-2'}>
+              {showCreate ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+              {showCreate ? 'Close Form' : 'Add Tour Package'}
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Add Tour Package Form (Tour Operator & Super Admin) */}
+      {canCreate && showCreate && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createTour.mutate();
+          }}
+          className="mt-6 card-surface p-6 space-y-4 border-sky-200 dark:border-sky-800/60"
+        >
+          <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white flex items-center gap-2">
+            <Plus className="h-5 w-5 text-orange-500" /> Add New Tour Package Information
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label className="text-[11px] font-semibold text-slate-500">Tour Title</label>
+              <input required value={title} onChange={(e) => setTitle(e.target.value)} className="input-field mt-1 text-sm" placeholder="e.g. Udaipur Lakes & Forts 3-Day Tour" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-500">Destination</label>
+              <select value={destinationSlug} onChange={(e) => setDestinationSlug(e.target.value)} className="input-field mt-1 text-sm">
+                {(destsQ.data?.destinations || []).map((d) => (
+                  <option key={d.slug} value={d.slug}>{d.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-500">Duration (Days)</label>
+              <input type="number" min={1} max={30} required value={durationDays} onChange={(e) => setDurationDays(Number(e.target.value))} className="input-field mt-1 text-sm" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-500">Price / Traveler (₹)</label>
+              <input type="number" min={100} required value={priceInr} onChange={(e) => setPriceInr(e.target.value)} className="input-field mt-1 text-sm" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-500">Max Group Size</label>
+              <input type="number" min={1} max={100} required value={maxGroupSize} onChange={(e) => setMaxGroupSize(Number(e.target.value))} className="input-field mt-1 text-sm" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-[11px] font-semibold text-slate-500">Transport Details</label>
+              <input required value={transportInfo} onChange={(e) => setTransportInfo(e.target.value)} className="input-field mt-1 text-sm" placeholder="e.g. AC Innova + Sunset Boat Ride" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-500">Image URL (optional)</label>
+              <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="input-field mt-1 text-sm" placeholder="https://..." />
+            </div>
+            <div className="sm:col-span-3">
+              <label className="text-[11px] font-semibold text-slate-500">Tour Summary / Description</label>
+              <textarea required rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} className="input-field mt-1 text-sm" placeholder="Describe the itinerary, sights covered, and experience..." />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-[11px] font-semibold text-slate-500">Highlights (comma-separated)</label>
+              <input value={highlightsText} onChange={(e) => setHighlightsText(e.target.value)} className="input-field mt-1 text-sm" placeholder="Lake Pichola Boat, City Palace, Sunset Dinner" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-500">Inclusions (comma-separated)</label>
+              <input value={inclusionsText} onChange={(e) => setInclusionsText(e.target.value)} className="input-field mt-1 text-sm" placeholder="Breakfast, Guide, Entry Pass" />
+            </div>
+          </div>
+          <div className="flex justify-end">
+            <button disabled={createTour.isPending} className="btn-accent">
+              {createTour.isPending ? 'Publishing...' : 'Publish Tour Package'}
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="mt-8 grid gap-6 md:grid-cols-2">
         {(toursQ.data?.tours || []).map((t) => (
@@ -72,14 +205,28 @@ export function ToursPage() {
             </div>
             <div className="p-6 flex-1 flex flex-col justify-between">
               <div>
-                <div className="text-xs font-bold text-sky-600 dark:text-sky-400 uppercase">{t.destination_name}</div>
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-sky-600 dark:text-sky-400 uppercase">
+                  <span>{t.destination_name}</span>
+                  <span className="flex items-center gap-1 text-slate-400 normal-case font-medium">
+                    <Users className="h-3.5 w-3.5" /> Max {t.max_group_size}
+                  </span>
+                </div>
                 <h2 className="mt-1 font-display text-xl font-bold text-navy-900 dark:text-white">{t.title}</h2>
                 <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t.summary}</p>
                 <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
                   <Bus className="h-4 w-4 text-orange-500" /> {t.transport_info}
                 </div>
+                {(t.highlights || []).length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {t.highlights.map((h) => (
+                      <span key={h} className="rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">
+                        {h}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  {t.inclusions.map((inc) => (
+                  {(t.inclusions || []).map((inc) => (
                     <span key={inc} className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" /> {inc}
                     </span>
