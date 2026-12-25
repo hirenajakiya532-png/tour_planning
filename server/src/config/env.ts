@@ -92,8 +92,21 @@ export const isSmtpConfigured = Boolean(env.SMTP_HOST && env.SMTP_USER && env.SM
 
 export function resolveDbMode(): 'mysql' | 'postgres' | 'embedded-pglite' {
   if (env.NODE_ENV === 'test') return 'embedded-pglite';
+  const hasExternalMysql = Boolean(
+    env.MYSQL_HOST && env.MYSQL_HOST !== '127.0.0.1' && env.MYSQL_HOST !== 'localhost'
+  );
+  if (env.DB_CLIENT === 'mysql') {
+    if (env.NODE_ENV === 'production' && !hasExternalMysql) {
+      console.warn(
+        '[DB] MYSQL_HOST not set for cloud production — starting with embedded-pglite until MYSQL_HOST is configured.'
+      );
+      return 'embedded-pglite';
+    }
+    return 'mysql';
+  }
   if (env.DB_CLIENT !== 'auto') return env.DB_CLIENT;
   if (env.DATABASE_URL) return 'postgres';
+  if (hasExternalMysql) return 'mysql';
   return 'embedded-pglite';
 }
 

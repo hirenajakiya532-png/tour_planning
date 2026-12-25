@@ -13,7 +13,9 @@ services:
       - key: TRUST_PROXY
         value: "true"
       - key: DB_CLIENT
-        value: mysql
+        value: auto
+      - key: PGLITE_DATA_DIR
+        value: /tmp/pgdata
       - key: MYSQL_HOST
         sync: false
       - key: MYSQL_PORT
