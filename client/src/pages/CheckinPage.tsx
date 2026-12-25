@@ -85,10 +85,10 @@ export function CheckinPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-8 card-surface p-6">
+        <div className="lg:col-span-8 card-surface p-4 sm:p-6">
           <h2 className="font-display font-bold text-navy-900 dark:text-white mb-4">Recent Check-In / Check-Out Log</h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[560px] text-xs">
               <thead className="border-b border-slate-200 text-left text-slate-500 dark:border-navy-700">
                 <tr>
                   <th className="py-2 pr-3">Pass</th>

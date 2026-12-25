@@ -242,7 +242,7 @@ export function WalletPage() {
           Wallet Ledger Statement ({txs.length} entries)
         </h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[600px] text-xs">
             <thead className="border-b border-slate-200 text-left text-slate-500 dark:border-navy-700">
               <tr>
                 <th className="py-2 pr-3">Entry</th>
@@ -284,10 +284,10 @@ export function WalletPage() {
 
       {/* Payment Receipts */}
       {payments.length > 0 && (
-        <div className="mt-8 card-surface p-6">
+        <div className="mt-8 card-surface p-4 sm:p-6">
           <h2 className="font-display text-lg font-bold text-navy-900 dark:text-white mb-4">Payment Receipts</h2>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[560px] text-xs">
               <thead className="border-b border-slate-200 text-left text-slate-500 dark:border-navy-700">
                 <tr>
                   <th className="py-2 pr-3">Order ID</th>

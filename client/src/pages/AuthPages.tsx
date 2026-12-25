@@ -70,8 +70,8 @@ export function LoginPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <div className="card-surface p-8">
+    <div className="mx-auto max-w-md px-4 py-8 sm:py-16">
+      <div className="card-surface p-5 sm:p-8">
         <div className="flex items-center gap-2 text-sky-600 dark:text-sky-400 text-xs font-bold uppercase tracking-wider">
           <Lock className="h-4 w-4" /> Secure Session Auth
         </div>
@@ -294,8 +294,8 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <div className="card-surface p-8">
+    <div className="mx-auto max-w-md px-4 py-8 sm:py-16">
+      <div className="card-surface p-5 sm:p-8">
         <div className="flex items-center gap-2 text-emerald-600 text-xs font-bold uppercase tracking-wider">
           <ShieldCheck className="h-4 w-4" /> Free Traveler Account
         </div>
@@ -452,7 +452,7 @@ export function RegisterPage() {
                     placeholder="e.g. Sunrise Grand Hotel"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">City (letters only)</label>
                     <input
@@ -507,7 +507,7 @@ export function RegisterPage() {
                     placeholder="e.g. Goa Beach Heritage Tour"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Destination City (letters only)</label>
                     <input
@@ -532,7 +532,7 @@ export function RegisterPage() {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
                     <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Price / Traveler (₹)</label>
                     <input
@@ -623,8 +623,8 @@ export function VerifyEmailPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <div className="card-surface p-8">
+    <div className="mx-auto max-w-md px-4 py-8 sm:py-16">
+      <div className="card-surface p-5 sm:p-8">
         <Mail className="h-8 w-8 text-sky-500" />
         <h1 className="mt-3 font-display text-2xl font-extrabold text-navy-900 dark:text-white">Verify Email via OTP</h1>
         <p className="mt-1 text-sm text-slate-500">Enter your email and the 6-digit OTP sent to your inbox.</p>
@@ -673,8 +673,8 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <div className="card-surface p-8">
+    <div className="mx-auto max-w-md px-4 py-8 sm:py-16">
+      <div className="card-surface p-5 sm:p-8">
         <h1 className="font-display text-2xl font-extrabold text-navy-900 dark:text-white">Forgot Password</h1>
         <p className="mt-1 text-sm text-slate-500">Enter your email to receive a one-time reset token.</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
@@ -720,8 +720,8 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <div className="card-surface p-8">
+    <div className="mx-auto max-w-md px-4 py-8 sm:py-16">
+      <div className="card-surface p-5 sm:p-8">
         <h1 className="font-display text-2xl font-extrabold text-navy-900 dark:text-white">Reset Password</h1>
         {msg && <div className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">{msg} <Link to="/login" className="font-bold underline ml-1">Sign in</Link></div>}
         {err && <div className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{err}</div>}

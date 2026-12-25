@@ -132,8 +132,8 @@ export function PassVerifyPage() {
 
         {/* Pass & Hotel Information */}
         {pass && (
-          <div className="p-6 space-y-4">
-            <div className="flex items-start justify-between gap-3">
+          <div className="p-4 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
                   {data?.kind === 'STAY' ? <Building2 className="h-4 w-4" /> : <Ticket className="h-4 w-4" />}

@@ -81,7 +81,7 @@ export function DestinationsPage() {
             <img
               src={String(dest.image_url)}
               alt={String(dest.name)}
-              className="h-80 w-full rounded-3xl object-cover shadow-card"
+              className="h-56 sm:h-80 w-full rounded-3xl object-cover shadow-card"
             />
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <span className="rounded-full bg-navy-900 px-3 py-1 text-xs font-bold text-white">

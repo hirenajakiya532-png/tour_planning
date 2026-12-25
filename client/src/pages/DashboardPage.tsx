@@ -119,20 +119,20 @@ export function DashboardPage() {
             {user.email} · {user.emailVerified ? '✅ Email Verified' : '⚠️ Unverified Email'}
           </p>
         </div>
-        <div className="flex gap-2 no-print">
-          <Link to="/passes" className="btn-secondary !py-2">My QR Passes</Link>
-          <Link to="/wallet" className="btn-accent !py-2">Digital Wallet</Link>
-          <button onClick={() => window.print()} className="btn-secondary !py-2"><Printer className="h-4 w-4" /> Print</button>
+        <div className="flex flex-wrap gap-2 no-print w-full sm:w-auto">
+          <Link to="/passes" className="btn-secondary !py-2 flex-1 sm:flex-none text-xs sm:text-sm">My QR Passes</Link>
+          <Link to="/wallet" className="btn-accent !py-2 flex-1 sm:flex-none text-xs sm:text-sm">Digital Wallet</Link>
+          <button onClick={() => window.print()} className="btn-secondary !py-2 text-xs sm:text-sm"><Printer className="h-4 w-4" /> Print</button>
         </div>
       </div>
 
       {/* Hotel Bookings */}
-      <section className="card-surface p-6">
+      <section className="card-surface p-4 sm:p-6">
         <h2 className="font-display text-lg font-bold flex items-center gap-2 mb-4">
           <Building2 className="h-5 w-5 text-sky-500" /> Hotel Bookings & Invoices
         </h2>
         <div className="overflow-x-auto">
-          <table className="w-full text-xs">
+          <table className="w-full min-w-[600px] text-xs">
             <thead className="border-b border-slate-200 text-left text-slate-500 dark:border-navy-700">
               <tr>
                 <th className="py-2 pr-3">Code</th>

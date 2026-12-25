@@ -155,7 +155,7 @@ export function PlannerPage() {
             <h2 className="font-display font-bold text-navy-900 dark:text-white">Create New Trip Plan</h2>
             <div className="mt-4 space-y-3">
               <input value={title} onChange={(e) => setTitle(e.target.value)} className="input-field" placeholder="e.g. Rajasthan Winter Roadtrip" />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="input-field text-xs" />
                 <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="input-field text-xs" />
               </div>
@@ -238,15 +238,15 @@ export function PlannerPage() {
                   {active.items.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 dark:border-navy-700"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 dark:border-navy-700"
                     >
-                      <div className="flex items-center gap-3">
-                        <span className="rounded-lg bg-navy-900 px-2.5 py-1 text-xs font-bold text-white dark:bg-sky-500 dark:text-navy-950">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <span className="shrink-0 rounded-lg bg-navy-900 px-2.5 py-1 text-xs font-bold text-white dark:bg-sky-500 dark:text-navy-950">
                           Day {item.day_number}
                         </span>
-                        <div>
-                          <div className="font-semibold text-sm text-navy-900 dark:text-white">{item.title}</div>
-                          <div className="text-xs text-slate-500">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-sm text-navy-900 dark:text-white truncate">{item.title}</div>
+                          <div className="text-xs text-slate-500 truncate">
                             {item.item_type} · {item.location_name}
                           </div>
                         </div>
