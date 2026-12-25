@@ -48,7 +48,7 @@ export function createApp() {
     })
   );
 
-  const allowedOrigins = env.CLIENT_ORIGIN.split(',').map((o) => o.trim());
+  const allowedOrigins = env.CLIENT_ORIGIN.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
   app.use(
     cors({
       origin: (origin, cb) => {
