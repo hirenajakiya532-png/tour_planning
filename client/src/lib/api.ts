@@ -1,3 +1,5 @@
+import { getDemoCatalogFallback } from './demoData';
+
 const BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
 
 function getCookie(name: string): string | null {
@@ -41,19 +43,36 @@ export async function apiRequest<T>(
     if (csrf) headers['X-CSRF-Token'] = csrf;
   }
 
-  const res = await fetch(`${BASE}${path}`, {
-    ...options,
-    method,
-    headers,
-    credentials: 'include',
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...options,
+      method,
+      headers,
+      credentials: 'include',
+    });
+  } catch (err) {
+    if (method === 'GET') {
+      const demo = getDemoCatalogFallback(path);
+      if (demo !== null) return demo as T;
+    }
+    throw err;
+  }
 
   const text = await res.text();
   let data: unknown = null;
+  let isJson = false;
   try {
     data = text ? JSON.parse(text) : null;
+    isJson = true;
   } catch {
     data = text;
+  }
+
+  // Fallback for read-only public catalog GETs when deployed on Vercel without a live backend API yet
+  if (method === 'GET' && (!res.ok || !isJson)) {
+    const demo = getDemoCatalogFallback(path);
+    if (demo !== null) return demo as T;
   }
 
   if (!res.ok) {
