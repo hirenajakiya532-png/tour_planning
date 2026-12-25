@@ -77,10 +77,15 @@ export async function apiRequest<T>(
 
   if (!res.ok) {
     const errBody = (data as { error?: { message?: string; code?: string; details?: unknown } })?.error;
+    const isBackendUnreachable =
+      !isJson && [404, 502, 503, 504].includes(res.status);
     throw new ApiError(
       res.status,
-      errBody?.message || `Request failed (${res.status})`,
-      errBody?.code || 'API_ERROR',
+      errBody?.message ||
+        (isBackendUnreachable
+          ? 'Backend API is not connected yet. Deploy the server on Render and set the live backend URL in Vercel / vercel.json.'
+          : `Request failed (${res.status})`),
+      errBody?.code || (isBackendUnreachable ? 'BACKEND_NOT_CONNECTED' : 'API_ERROR'),
       errBody?.details
     );
   }
