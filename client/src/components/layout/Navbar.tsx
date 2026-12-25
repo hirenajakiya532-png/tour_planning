@@ -105,6 +105,20 @@ export function Navbar() {
               Hotel Portal
             </NavLink>
           )}
+          {user && ['TOUR_OPERATOR', 'SUPER_ADMIN'].includes(user.role) && (
+            <NavLink
+              to="/tour-portal"
+              className={({ isActive }) =>
+                `rounded-lg px-3 py-2 text-sm font-medium transition-colors flex items-center gap-1.5 ${
+                  isActive
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-navy-800 dark:text-emerald-300'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-900'
+                }`
+              }
+            >
+              Tour Portal
+            </NavLink>
+          )}
           {isStaff && (
             <NavLink
               to="/checkin"
@@ -208,6 +222,11 @@ export function Navbar() {
                 {user && ['HOTEL_ADMIN', 'SUPER_ADMIN'].includes(user.role) && (
                   <Link to="/hotel-portal" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium">
                     Hotel / Hostel Portal
+                  </Link>
+                )}
+                {user && ['TOUR_OPERATOR', 'SUPER_ADMIN'].includes(user.role) && (
+                  <Link to="/tour-portal" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium">
+                    Tour Operator Portal
                   </Link>
                 )}
                 {isStaff && (

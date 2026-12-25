@@ -482,4 +482,53 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     assert.equal(confirmed.data.valid, true);
     assert.equal(confirmed.data.result, 'VALID');
   });
+
+  it('Tour Operator signup creates initial tour and displays client booking requests', async () => {
+    const op = new TestClient(baseUrl);
+    await op.ensureCsrf();
+    const oReg = await op.request<{ user: { role: string } }>('POST', '/api/auth/register', {
+      fullName: 'Tour Guide',
+      email: 'tour.op.test@example.com',
+      phone: '9777766666',
+      password: 'TourPassword#1',
+      accountType: 'TOUR_OPERATOR',
+      tourTitle: 'Sunset Desert Jeep Tour',
+      tourCity: 'Jaipur',
+      tourDurationDays: 2,
+      tourPriceInr: 3500,
+      tourTransport: '4x4 Jeep + Guide',
+    });
+    assert.equal(oReg.status, 201);
+    assert.equal(oReg.data.user.role, 'TOUR_OPERATOR');
+
+    const beforePortal = await op.request<{ tours: Array<{ id: string; title: string }> }>(
+      'GET',
+      '/api/tours/operator/my-tours'
+    );
+    assert.ok(beforePortal.data.tours.some((t) => t.title === 'Sunset Desert Jeep Tour'));
+    const createdTour = beforePortal.data.tours.find((t) => t.title === 'Sunset Desert Jeep Tour')!;
+
+    // Client books the operator's tour
+    const client = new TestClient(baseUrl);
+    await client.ensureCsrf();
+    await client.request('POST', '/api/auth/login', {
+      email: 'traveler@tourify.demo',
+      password: 'TourifyUser#2026',
+    });
+    const booked = await client.request('POST', '/api/tours/book', {
+      tourPackageId: createdTour.id,
+      travelDate: '2027-09-10',
+      travelers: 2,
+    });
+    assert.equal(booked.status, 201);
+
+    // Operator sees client request with name, email, phone & QR pass
+    const afterPortal = await op.request<{
+      clientRequests: Array<{ client_email: string; tour_title: string; pass_code: string }>;
+    }>('GET', '/api/tours/operator/my-tours');
+    assert.equal(afterPortal.data.clientRequests.length, 1);
+    assert.equal(afterPortal.data.clientRequests[0].client_email, 'traveler@tourify.demo');
+    assert.equal(afterPortal.data.clientRequests[0].tour_title, 'Sunset Desert Jeep Tour');
+    assert.ok(afterPortal.data.clientRequests[0].pass_code.startsWith('EP-'));
+  });
 });

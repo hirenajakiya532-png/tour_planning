@@ -124,6 +124,55 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
   }
 });
 
+toursRouter.get('/operator/my-tours', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), async (req, res, next) => {
+  try {
+    const isSuper = req.user!.role === 'SUPER_ADMIN';
+    const [toursRes, requestsRes, destsRes] = await Promise.all([
+      db.query(
+        isSuper
+          ? `SELECT t.*, d.name AS destination_name, d.city
+             FROM tour_packages t JOIN destinations d ON d.id = t.destination_id
+             ORDER BY t.created_at DESC`
+          : `SELECT t.*, d.name AS destination_name, d.city
+             FROM tour_packages t JOIN destinations d ON d.id = t.destination_id
+             WHERE t.operator_id = $1
+             ORDER BY t.created_at DESC`,
+        isSuper ? [] : [req.user!.id]
+      ),
+      db.query(
+        isSuper
+          ? `SELECT tb.*, t.title AS tour_title, t.duration_days, t.transport_info,
+                    u.full_name AS client_name, u.email AS client_email, u.phone AS client_phone,
+                    ep.pass_code, ep.status AS pass_status, ep.qr_payload
+             FROM tour_bookings tb
+             JOIN tour_packages t ON t.id = tb.tour_package_id
+             JOIN users u ON u.id = tb.user_id
+             LEFT JOIN entry_passes ep ON ep.reference_type = 'TOUR_BOOKING' AND ep.reference_id = tb.id
+             ORDER BY tb.created_at DESC LIMIT 100`
+          : `SELECT tb.*, t.title AS tour_title, t.duration_days, t.transport_info,
+                    u.full_name AS client_name, u.email AS client_email, u.phone AS client_phone,
+                    ep.pass_code, ep.status AS pass_status, ep.qr_payload
+             FROM tour_bookings tb
+             JOIN tour_packages t ON t.id = tb.tour_package_id
+             JOIN users u ON u.id = tb.user_id
+             LEFT JOIN entry_passes ep ON ep.reference_type = 'TOUR_BOOKING' AND ep.reference_id = tb.id
+             WHERE t.operator_id = $1
+             ORDER BY tb.created_at DESC LIMIT 100`,
+        isSuper ? [] : [req.user!.id]
+      ),
+      db.query('SELECT slug, name, city FROM destinations ORDER BY name ASC'),
+    ]);
+
+    res.json({
+      tours: toursRes.rows,
+      clientRequests: requestsRes.rows,
+      destinations: destsRes.rows,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 toursRouter.get('/my-bookings', requireAuth, async (req, res, next) => {
   try {
     const rows = await db.query(

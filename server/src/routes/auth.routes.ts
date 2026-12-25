@@ -50,7 +50,7 @@ const registerSchema = z.object({
     .trim()
     .regex(/^\d{10}$/, 'Mobile number must be exactly 10 digits'),
   password: passwordPolicy,
-  accountType: z.enum(['CUSTOMER', 'HOTEL_ADMIN']).optional().default('CUSTOMER'),
+  accountType: z.enum(['CUSTOMER', 'HOTEL_ADMIN', 'TOUR_OPERATOR']).optional().default('CUSTOMER'),
   // Optional hostel/hotel profile created immediately during HOTEL_ADMIN registration
   hotelName: z.string().trim().min(2).max(160).optional(),
   hotelCity: z.string().trim().min(2).max(100).optional(),
@@ -60,6 +60,12 @@ const registerSchema = z.object({
     .trim()
     .regex(/^\d{10}$/, 'Hotel contact number must be exactly 10 digits')
     .optional(),
+  // Optional tour package created immediately during TOUR_OPERATOR registration
+  tourTitle: z.string().trim().min(3).max(180).optional(),
+  tourCity: z.string().trim().min(2).max(100).optional(),
+  tourDurationDays: z.number().int().min(1).max(30).optional(),
+  tourPriceInr: z.number().min(100).max(500_000).optional(),
+  tourTransport: z.string().trim().min(2).max(160).optional(),
 });
 
 const loginSchema = z.object({
@@ -105,12 +111,29 @@ async function createSession(userId: string, ip: string, ua: string) {
 
 authRouter.post('/register', authLimiter, validateBody(registerSchema), async (req, res, next) => {
   try {
-    const { fullName, email, phone, password, accountType, hotelName, hotelCity, hotelAddress, hotelContactPhone } =
-      req.body;
+    const {
+      fullName,
+      email,
+      phone,
+      password,
+      accountType,
+      hotelName,
+      hotelCity,
+      hotelAddress,
+      hotelContactPhone,
+      tourTitle,
+      tourCity,
+      tourDurationDays,
+      tourPriceInr,
+      tourTransport,
+    } = req.body;
     const meta = reqMeta(req);
 
     if (accountType === 'HOTEL_ADMIN' && (!hotelName || !hotelCity || !hotelAddress)) {
       throw new BadRequestError('Please enter Hostel/Hotel name, city, and full location address.');
+    }
+    if (accountType === 'TOUR_OPERATOR' && (!tourTitle || !tourCity)) {
+      throw new BadRequestError('Please enter your Tour Package title and destination city.');
     }
 
     const existing = await db.query('SELECT id FROM users WHERE email = $1', [email]);
@@ -119,7 +142,12 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
     }
 
     // Security: never allow self-registering as SUPER_ADMIN
-    const assignedRole = accountType === 'HOTEL_ADMIN' ? 'HOTEL_ADMIN' : 'CUSTOMER';
+    const assignedRole =
+      accountType === 'HOTEL_ADMIN'
+        ? 'HOTEL_ADMIN'
+        : accountType === 'TOUR_OPERATOR'
+        ? 'TOUR_OPERATOR'
+        : 'CUSTOMER';
     const roleRes = await db.query<{ id: string }>(`SELECT id FROM roles WHERE name = $1`, [assignedRole]);
     if (roleRes.rowCount === 0) throw new Error(`${assignedRole} role missing. Run db:seed.`);
 
@@ -195,6 +223,47 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
               `Standard accommodation at ${hotelName}.`,
               defaultPricePaise,
               JSON.stringify(['Free Wi-Fi', '24h Reception']),
+              photo,
+            ]
+          );
+        }
+      }
+
+      // Automatically create initial Tour Package during TOUR_OPERATOR signup
+      if (assignedRole === 'TOUR_OPERATOR' && tourTitle && tourCity) {
+        const destRes = await tx.query<{ id: string }>(
+          'SELECT id FROM destinations WHERE city ILIKE $1 OR name ILIKE $1 LIMIT 1',
+          [`%${tourCity}%`]
+        );
+        const fallbackDest =
+          destRes.rowCount > 0
+            ? destRes.rows[0]
+            : (await tx.query<{ id: string }>('SELECT id FROM destinations LIMIT 1')).rows[0];
+
+        if (fallbackDest) {
+          const tourId = crypto.randomUUID();
+          const slug = `${tourTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${tourId.slice(0, 6)}`;
+          const pricePaise = Math.round((tourPriceInr || 4999) * 100);
+          const days = tourDurationDays || 3;
+          const transport = tourTransport || 'AC Coach + Local Guide';
+          const photo = 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1000&q=80';
+
+          await tx.query(
+            `INSERT INTO tour_packages
+             (id, destination_id, operator_id, slug, title, summary, duration_days, price_paise, max_group_size, highlights, inclusions, transport_info, image_url, rating, review_count, is_trending, is_active)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,15,$9::jsonb,$10::jsonb,$11,$12,4.7,0,TRUE,TRUE)`,
+            [
+              tourId,
+              fallbackDest.id,
+              userId,
+              slug,
+              tourTitle,
+              `${tourTitle} in ${tourCity} operated by ${fullName}. Contact ${phone} or ${email}.`,
+              days,
+              pricePaise,
+              JSON.stringify([tourCity, 'Guided Sightseeing']),
+              JSON.stringify(['Transport', 'Local Guide', 'Entry Pass']),
+              transport,
               photo,
             ]
           );

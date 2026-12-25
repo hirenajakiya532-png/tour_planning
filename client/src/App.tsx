@@ -15,6 +15,7 @@ import { HotelsPage } from './pages/HotelsPage';
 import { HotelPortalPage } from './pages/HotelPortalPage';
 import { RestaurantsPage } from './pages/RestaurantsPage';
 import { ToursPage } from './pages/ToursPage';
+import { TourPortalPage } from './pages/TourPortalPage';
 import { PassesPage } from './pages/PassesPage';
 import { PassVerifyPage } from './pages/PassVerifyPage';
 import { CheckinPage } from './pages/CheckinPage';
@@ -41,6 +42,7 @@ export default function App() {
             <Route path="/hotel-portal" element={<HotelPortalPage />} />
             <Route path="/restaurants" element={<RestaurantsPage />} />
             <Route path="/tours" element={<ToursPage />} />
+            <Route path="/tour-portal" element={<TourPortalPage />} />
             <Route path="/passes" element={<PassesPage />} />
             <Route path="/pass-verify" element={<PassVerifyPage />} />
             <Route path="/checkin" element={<CheckinPage />} />

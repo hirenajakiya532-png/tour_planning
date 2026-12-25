@@ -138,11 +138,16 @@ export function RegisterPage() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [accountType, setAccountType] = useState<'CUSTOMER' | 'HOTEL_ADMIN'>('CUSTOMER');
+  const [accountType, setAccountType] = useState<'CUSTOMER' | 'HOTEL_ADMIN' | 'TOUR_OPERATOR'>('CUSTOMER');
   const [hotelName, setHotelName] = useState('');
   const [hotelCity, setHotelCity] = useState('');
   const [hotelAddress, setHotelAddress] = useState('');
   const [hotelContactPhone, setHotelContactPhone] = useState('');
+  const [tourTitle, setTourTitle] = useState('');
+  const [tourCity, setTourCity] = useState('');
+  const [tourDurationDays, setTourDurationDays] = useState('3');
+  const [tourPriceInr, setTourPriceInr] = useState('4999');
+  const [tourTransport, setTourTransport] = useState('AC Coach + Guide');
   const [error, setError] = useState('');
   const [otpStep, setOtpStep] = useState(false);
   const [otp, setOtp] = useState('');
@@ -195,6 +200,12 @@ export function RegisterPage() {
         return;
       }
     }
+    if (accountType === 'TOUR_OPERATOR') {
+      if (tourTitle.trim().length < 3 || tourCity.trim().length < 2) {
+        setError('Please enter your Tour Package Title and Destination City.');
+        return;
+      }
+    }
     setBusy(true);
     try {
       await api.post('/auth/register', {
@@ -209,6 +220,15 @@ export function RegisterPage() {
               hotelCity: hotelCity.trim(),
               hotelAddress: hotelAddress.trim(),
               hotelContactPhone: hotelContactPhone || phone,
+            }
+          : {}),
+        ...(accountType === 'TOUR_OPERATOR'
+          ? {
+              tourTitle: tourTitle.trim(),
+              tourCity: tourCity.trim(),
+              tourDurationDays: Math.max(1, Number(tourDurationDays) || 3),
+              tourPriceInr: Math.max(100, Number(tourPriceInr) || 4999),
+              tourTransport: tourTransport.trim() || 'AC Coach + Guide',
             }
           : {}),
       });
@@ -232,7 +252,13 @@ export function RegisterPage() {
       await api.post('/auth/verify-email', { email, otp });
       await refreshUser();
       notify('Email verified successfully!', 'success');
-      navigate(accountType === 'HOTEL_ADMIN' ? '/hotel-portal' : '/dashboard');
+      navigate(
+        accountType === 'HOTEL_ADMIN'
+          ? '/hotel-portal'
+          : accountType === 'TOUR_OPERATOR'
+          ? '/tour-portal'
+          : '/dashboard'
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Invalid or expired OTP.');
     } finally {
@@ -315,11 +341,11 @@ export function RegisterPage() {
             )}
             <div>
               <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Account Type</label>
-              <div className="mt-1 grid grid-cols-2 gap-2">
+              <div className="mt-1 grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setAccountType('CUSTOMER')}
-                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  className={`rounded-xl border px-2 py-2 text-[11px] font-bold transition ${
                     accountType === 'CUSTOMER'
                       ? 'border-sky-500 bg-sky-50 text-navy-900 dark:bg-navy-800 dark:text-sky-200'
                       : 'border-slate-200 text-slate-500 dark:border-navy-700'
@@ -330,13 +356,24 @@ export function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setAccountType('HOTEL_ADMIN')}
-                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                  className={`rounded-xl border px-2 py-2 text-[11px] font-bold transition ${
                     accountType === 'HOTEL_ADMIN'
                       ? 'border-orange-500 bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300'
                       : 'border-slate-200 text-slate-500 dark:border-navy-700'
                   }`}
                 >
-                  Hotel / Hostel Owner
+                  Hotel / Hostel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAccountType('TOUR_OPERATOR')}
+                  className={`rounded-xl border px-2 py-2 text-[11px] font-bold transition ${
+                    accountType === 'TOUR_OPERATOR'
+                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                      : 'border-slate-200 text-slate-500 dark:border-navy-700'
+                  }`}
+                >
+                  Tour Operator
                 </button>
               </div>
             </div>
@@ -431,6 +468,67 @@ export function RegisterPage() {
                     className="input-field mt-1 text-sm"
                     placeholder="Street, area, landmark, pincode"
                   />
+                </div>
+              </div>
+            )}
+            {accountType === 'TOUR_OPERATOR' && (
+              <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  Tour Package Details (Shown to Clients)
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Tour Package Title</label>
+                  <input
+                    required
+                    value={tourTitle}
+                    onChange={(e) => setTourTitle(e.target.value)}
+                    className="input-field mt-1 text-sm"
+                    placeholder="e.g. Goa Beach & Heritage 3-Day Tour"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Destination City</label>
+                    <input
+                      required
+                      value={tourCity}
+                      onChange={(e) => setTourCity(e.target.value)}
+                      className="input-field mt-1 text-sm"
+                      placeholder="e.g. Goa"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Duration (Days)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={tourDurationDays}
+                      onChange={(e) => setTourDurationDays(e.target.value)}
+                      className="input-field mt-1 text-sm"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Price / Traveler (₹)</label>
+                    <input
+                      type="number"
+                      min={100}
+                      value={tourPriceInr}
+                      onChange={(e) => setTourPriceInr(e.target.value)}
+                      className="input-field mt-1 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Transport</label>
+                    <input
+                      value={tourTransport}
+                      onChange={(e) => setTourTransport(e.target.value)}
+                      className="input-field mt-1 text-sm"
+                      placeholder="AC Coach + Guide"
+                    />
+                  </div>
                 </div>
               </div>
             )}
