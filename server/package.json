@@ -14,7 +14,14 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.2.17",
+    "@types/cookie-parser": "^1.4.8",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.13.4",
+    "@types/nodemailer": "^6.4.17",
     "@types/pdfkit": "^0.17.7",
+    "@types/pg": "^8.11.11",
+    "@types/qrcode": "^1.5.5",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
@@ -27,17 +34,10 @@
     "pdfkit": "^0.21.0",
     "pg": "^8.13.3",
     "qrcode": "^1.5.4",
+    "typescript": "^5.7.3",
     "zod": "^3.24.2"
   },
   "devDependencies": {
-    "@types/cookie-parser": "^1.4.8",
-    "@types/cors": "^2.8.17",
-    "@types/express": "^5.0.0",
-    "@types/node": "^22.13.4",
-    "@types/nodemailer": "^6.4.17",
-    "@types/pg": "^8.11.11",
-    "@types/qrcode": "^1.5.5",
-    "tsx": "^4.19.3",
-    "typescript": "^5.7.3"
+    "tsx": "^4.19.3"
   }
 }
