@@ -6,7 +6,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { assertUuid, validateBody } from '../middleware/validate.js';
 import { generateCode } from '../utils/crypto.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js';
-import { creditWalletTx, debitWalletTx, SYSTEM_ACCOUNTS } from '../services/wallet.service.js';
+import { creditWalletTx, debitWalletTx, ensureWallet, SYSTEM_ACCOUNTS } from '../services/wallet.service.js';
 import { createEntryPassTx } from '../services/pass.service.js';
 import { logAudit, reqMeta } from '../services/audit.service.js';
 import { sendFirebaseNotification } from '../services/firebase.service.js';
@@ -127,7 +127,7 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
 toursRouter.get('/operator/my-tours', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), async (req, res, next) => {
   try {
     const isSuper = req.user!.role === 'SUPER_ADMIN';
-    const [toursRes, requestsRes, destsRes] = await Promise.all([
+    const [toursRes, requestsRes, destsRes, wallet] = await Promise.all([
       db.query(
         isSuper
           ? `SELECT t.*, d.name AS destination_name, d.city
@@ -161,12 +161,14 @@ toursRouter.get('/operator/my-tours', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'
         isSuper ? [] : [req.user!.id]
       ),
       db.query('SELECT slug, name, city FROM destinations ORDER BY name ASC'),
+      ensureWallet(req.user!.id),
     ]);
 
     res.json({
       tours: toursRes.rows,
       clientRequests: requestsRes.rows,
       destinations: destsRes.rows,
+      walletBalancePaise: Number(wallet.balance_paise),
     });
   } catch (err) {
     next(err);

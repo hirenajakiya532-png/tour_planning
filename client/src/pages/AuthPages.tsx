@@ -55,10 +55,13 @@ export function LoginPage() {
     setError('');
     setBusy(true);
     try {
-      await api.post('/auth/login', { email, password });
+      const res = await api.post<{ user: { role: string } }>('/auth/login', { email, password });
       await refreshUser();
       notify('Welcome back to TOURIFY!', 'success');
-      navigate('/dashboard');
+      if (res.user.role === 'HOTEL_ADMIN') navigate('/hotel-portal');
+      else if (res.user.role === 'TOUR_OPERATOR') navigate('/tour-portal');
+      else if (res.user.role === 'SUPER_ADMIN') navigate('/admin');
+      else navigate('/dashboard');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Login failed.');
     } finally {

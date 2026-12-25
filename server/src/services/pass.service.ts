@@ -209,6 +209,8 @@ export async function verifyAndOptionallyConsumeQrTx(
 
     if (params.action === 'CHECK_IN' || params.action === 'VERIFY') {
       const consume = params.action === 'CHECK_IN';
+      let operatorPayoutPaise = 0;
+
       await tx.query(
         `UPDATE entry_passes
          SET verification_count = verification_count + 1,
@@ -217,6 +219,37 @@ export async function verifyAndOptionallyConsumeQrTx(
          WHERE id = $1`,
         [pass.id, consume]
       );
+
+      // Settle Tour Package booking payment into the Tour Operator's wallet on QR check-in (idempotent!)
+      if (consume && pass.pass_type === 'TOUR_PACKAGE') {
+        const refRes = await tx.query<{ reference_id: string | null; reference_type: string | null }>(
+          'SELECT reference_id, reference_type FROM entry_passes WHERE id = $1',
+          [pass.id]
+        );
+        const ref = refRes.rows[0];
+        if (ref?.reference_type === 'TOUR_BOOKING' && ref.reference_id) {
+          const payRes = await tx.query<{ operator_id: string | null; total_paise: number; booking_code: string }>(
+            `SELECT t.operator_id, tb.total_paise, tb.booking_code
+             FROM tour_bookings tb JOIN tour_packages t ON t.id = tb.tour_package_id
+             WHERE tb.id = $1`,
+            [ref.reference_id]
+          );
+          const row = payRes.rows[0];
+          if (row?.operator_id && Number(row.total_paise) > 0) {
+            operatorPayoutPaise = Number(row.total_paise);
+            await creditWalletTx(tx, {
+              userId: row.operator_id,
+              amountPaise: operatorPayoutPaise,
+              sourceAccount: SYSTEM_ACCOUNTS.REVENUE,
+              category: 'TOUR_QR_PAYOUT',
+              referenceType: 'TOUR_BOOKING',
+              referenceId: ref.reference_id,
+              description: `Tour QR Check-In Payout (${row.booking_code}) — ${pass.title}`,
+              idempotencyKey: `payout:entry:${pass.id}`,
+            });
+          }
+        }
+      }
 
       await tx.query(
         `INSERT INTO qr_verifications (id, pass_kind, pass_id, pass_code, verified_by_id, result, reason)
@@ -254,7 +287,12 @@ export async function verifyAndOptionallyConsumeQrTx(
         valid: true,
         result: 'VALID',
         passKind: 'ENTRY',
-        message: consume ? 'Entry approved! Pass marked as USED.' : 'Valid active entry pass.',
+        ownerPayoutPaise: operatorPayoutPaise,
+        message: consume
+          ? operatorPayoutPaise > 0
+            ? `Tour QR confirmed! ₹${(operatorPayoutPaise / 100).toFixed(2)} credited to your Tour Wallet.`
+            : 'Entry approved! Pass marked as USED.'
+          : 'Valid active entry pass.',
         pass: { ...pass, status: consume ? 'USED' : pass.status },
       };
     }

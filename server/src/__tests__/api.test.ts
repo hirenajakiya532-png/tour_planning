@@ -555,11 +555,22 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
 
     // Operator sees client request with name, email, phone & QR pass
     const afterPortal = await op.request<{
-      clientRequests: Array<{ client_email: string; tour_title: string; pass_code: string }>;
+      clientRequests: Array<{ client_email: string; tour_title: string; pass_code: string; qr_payload: string }>;
     }>('GET', '/api/tours/operator/my-tours');
     assert.equal(afterPortal.data.clientRequests.length, 1);
     assert.equal(afterPortal.data.clientRequests[0].client_email, 'traveler@tourify.demo');
     assert.equal(afterPortal.data.clientRequests[0].tour_title, 'Sunset Desert Jeep Tour');
     assert.ok(afterPortal.data.clientRequests[0].pass_code.startsWith('EP-'));
+
+    // Operator scans client QR -> credits Tour Wallet!
+    const scanRes = await op.request<{ valid: boolean; ownerPayoutPaise: number }>('POST', '/api/checkin/scan', {
+      qrPayload: afterPortal.data.clientRequests[0].qr_payload,
+      action: 'CHECK_IN',
+    });
+    assert.equal(scanRes.data.valid, true);
+    assert.ok(scanRes.data.ownerPayoutPaise > 0);
+
+    const paidPortal = await op.request<{ walletBalancePaise: number }>('GET', '/api/tours/operator/my-tours');
+    assert.equal(paidPortal.data.walletBalancePaise, scanRes.data.ownerPayoutPaise);
   });
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Building2, Compass, Utensils, Bell, Shield, MessageSquare, Printer } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
@@ -103,6 +103,9 @@ export function DashboardPage() {
       </div>
     );
   }
+
+  if (user.role === 'HOTEL_ADMIN') return <Navigate to="/hotel-portal" replace />;
+  if (user.role === 'TOUR_OPERATOR') return <Navigate to="/tour-portal" replace />;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
