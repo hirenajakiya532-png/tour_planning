@@ -68,9 +68,16 @@ export function createApp() {
   app.use('/api', csrfMiddleware);
   app.use(attachUser);
 
-  // Public system health & runtime mode transparency endpoint
+  // Public health check (never expose DB host, project IDs, or internal config in production)
   app.get('/api/health', (_req, res) => {
-    res.json({
+    if (env.NODE_ENV === 'production') {
+      return res.json({
+        status: 'ok',
+        service: 'TOURIFY API',
+        timestamp: new Date().toISOString(),
+      });
+    }
+    return res.json({
       status: 'ok',
       service: 'TOURIFY API',
       timestamp: new Date().toISOString(),

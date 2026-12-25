@@ -1,8 +1,12 @@
 import { Router } from 'express';
+import { env } from '../config/env.js';
 
 export const docsRouter = Router();
 
-docsRouter.get('/', (_req, res) => {
+docsRouter.get('/', (req, res) => {
+  if (env.NODE_ENV === 'production' && req.user?.role !== 'SUPER_ADMIN') {
+    return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint not found' } });
+  }
   res.json({
     name: 'TOURIFY REST API',
     version: '1.0.0',

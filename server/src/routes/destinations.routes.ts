@@ -48,7 +48,8 @@ destinationsRouter.get('/:slug', async (req, res, next) => {
       db.query('SELECT * FROM restaurants WHERE destination_id = $1 AND is_active = TRUE ORDER BY rating DESC', [dest.id]),
       db.query('SELECT * FROM tour_packages WHERE destination_id = $1 AND is_active = TRUE ORDER BY rating DESC', [dest.id]),
       db.query(
-        `SELECT r.*, u.full_name AS author_name
+        `SELECT r.id, r.target_type, r.target_id, r.rating, r.title, r.comment, r.created_at,
+                u.full_name AS author_name
          FROM reviews r JOIN users u ON u.id = r.user_id
          WHERE r.target_type = 'DESTINATION' AND r.target_id = $1
          ORDER BY r.created_at DESC`,
@@ -56,12 +57,16 @@ destinationsRouter.get('/:slug', async (req, res, next) => {
       ),
     ]);
 
+    const safeHotels = hotels.rows.map(({ owner_id: _oid, data_source: _ds, ...rest }) => rest);
+    const safeRestaurants = restaurants.rows.map(({ owner_id: _oid, data_source: _ds, ...rest }) => rest);
+    const safeTours = tours.rows.map(({ operator_id: _oid, ...rest }) => rest);
+
     res.json({
       destination: dest,
       attractions: attractions.rows,
-      hotels: hotels.rows,
-      restaurants: restaurants.rows,
-      tours: tours.rows,
+      hotels: safeHotels,
+      restaurants: safeRestaurants,
+      tours: safeTours,
       reviews: reviews.rows,
     });
   } catch (err) {

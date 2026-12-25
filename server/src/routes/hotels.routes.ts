@@ -67,7 +67,8 @@ hotelsRouter.get('/', async (req, res, next) => {
       params
     );
 
-    res.json({ hotels: rows.rows, dataSourceNotice: 'Sample catalog persisted in PostgreSQL until live GDS/Hotel API credentials are configured.' });
+    const safeHotels = rows.rows.map(({ owner_id: _oid, data_source: _ds, ...rest }) => rest);
+    res.json({ hotels: safeHotels });
   } catch (err) {
     next(err);
   }
@@ -474,7 +475,8 @@ hotelsRouter.get('/:slug', async (req, res, next) => {
 
     const [reviews, foodMenu] = await Promise.all([
       db.query(
-        `SELECT r.*, u.full_name AS author_name
+        `SELECT r.id, r.target_type, r.target_id, r.rating, r.title, r.comment, r.created_at,
+                u.full_name AS author_name
          FROM reviews r JOIN users u ON u.id = r.user_id
          WHERE r.target_type = 'HOTEL' AND r.target_id = $1
          ORDER BY r.created_at DESC`,
@@ -486,7 +488,8 @@ hotelsRouter.get('/:slug', async (req, res, next) => {
       ),
     ]);
 
-    res.json({ hotel, rooms: roomsWithAvailability, foodMenu: foodMenu.rows, reviews: reviews.rows });
+    const { owner_id: _oid, data_source: _ds, ...safeHotel } = hotel as Record<string, unknown>;
+    res.json({ hotel: safeHotel, rooms: roomsWithAvailability, foodMenu: foodMenu.rows, reviews: reviews.rows });
   } catch (err) {
     next(err);
   }

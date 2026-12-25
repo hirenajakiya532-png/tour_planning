@@ -43,7 +43,8 @@ async function recomputeTargetRating(targetType: TargetType, targetId: string) {
 reviewsRouter.get('/featured', async (_req, res, next) => {
   try {
     const rows = await db.query(
-      `SELECT r.*, u.full_name AS author_name
+      `SELECT r.id, r.target_type, r.target_id, r.rating, r.title, r.comment, r.created_at,
+              u.full_name AS author_name
        FROM reviews r JOIN users u ON u.id = r.user_id
        ORDER BY r.created_at DESC, r.rating DESC
        LIMIT 6`
@@ -84,7 +85,8 @@ reviewsRouter.get('/', async (req, res, next) => {
     const targetType = parsedType.data;
 
     const rows = await db.query(
-      `SELECT r.*, u.full_name AS author_name
+      `SELECT r.id, r.user_id, r.target_type, r.target_id, r.rating, r.title, r.comment, r.created_at,
+              u.full_name AS author_name
        FROM reviews r JOIN users u ON u.id = r.user_id
        WHERE r.target_type = $1 AND r.target_id = $2
        ORDER BY r.created_at DESC`,
@@ -97,8 +99,14 @@ reviewsRouter.get('/', async (req, res, next) => {
         ? Math.round((rows.rows.reduce((sum, row) => sum + Number(row.rating), 0) / count) * 10) / 10
         : 0;
 
+    // Never expose raw reviewer user_id UUIDs in public responses
+    const safeReviews = rows.rows.map(({ user_id, ...rest }) => ({
+      ...rest,
+      is_owner: Boolean(req.user && (req.user.id === user_id || req.user.role === 'SUPER_ADMIN')),
+    }));
+
     res.json({
-      reviews: rows.rows,
+      reviews: safeReviews,
       stats: { averageRating: avg, reviewCount: count },
     });
   } catch (err) {

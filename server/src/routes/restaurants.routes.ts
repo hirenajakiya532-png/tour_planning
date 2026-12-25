@@ -39,9 +39,10 @@ restaurantsRouter.get('/', async (req, res, next) => {
        ORDER BY r.rating DESC`,
       params
     );
+    const safeRestaurants = rows.rows.map(({ owner_id: _oid, data_source: _ds, ...rest }) => rest);
     res.json({
-      restaurants: rows.rows,
-      foodOrderingNotice: 'Table reservations are supported. Online food delivery ordering is intentionally disabled until a live restaurant POS API is connected.',
+      restaurants: safeRestaurants,
+      foodOrderingNotice: 'Table reservations are supported at participating venues.',
     });
   } catch (err) {
     next(err);
@@ -75,14 +76,16 @@ restaurantsRouter.get('/:slug', async (req, res, next) => {
         [restaurant.id]
       ),
       db.query(
-        `SELECT r.*, u.full_name AS author_name
+        `SELECT r.id, r.target_type, r.target_id, r.rating, r.title, r.comment, r.created_at,
+                u.full_name AS author_name
          FROM reviews r JOIN users u ON u.id = r.user_id
          WHERE r.target_type = 'RESTAURANT' AND r.target_id = $1
          ORDER BY r.created_at DESC`,
         [restaurant.id]
       ),
     ]);
-    res.json({ restaurant, menu: menus.rows, reviews: reviews.rows });
+    const { owner_id: _oid, data_source: _ds, ...safeRestaurant } = restaurant as Record<string, unknown>;
+    res.json({ restaurant: safeRestaurant, menu: menus.rows, reviews: reviews.rows });
   } catch (err) {
     next(err);
   }

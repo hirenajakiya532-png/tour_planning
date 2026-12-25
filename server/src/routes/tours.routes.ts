@@ -43,7 +43,8 @@ toursRouter.get('/', async (req, res, next) => {
        ORDER BY t.is_trending DESC, t.rating DESC`,
       params
     );
-    res.json({ tours: rows.rows });
+    const safeTours = rows.rows.map(({ operator_id: _oid, ...rest }) => rest);
+    res.json({ tours: safeTours });
   } catch (err) {
     next(err);
   }

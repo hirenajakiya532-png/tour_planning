@@ -10,7 +10,6 @@ export type ReviewTargetType = 'HOTEL' | 'RESTAURANT' | 'TOUR' | 'DESTINATION';
 
 interface ReviewItem {
   id: string;
-  user_id: string;
   target_type: ReviewTargetType;
   target_id: string;
   rating: number;
@@ -18,6 +17,7 @@ interface ReviewItem {
   comment: string;
   author_name: string;
   created_at: string;
+  is_owner?: boolean;
 }
 
 interface ReviewsResponse {
@@ -247,7 +247,7 @@ export function ReviewsSection({
           </div>
         )}
         {reviews.map((rev) => {
-          const canDelete = Boolean(user && (user.id === rev.user_id || user.role === 'SUPER_ADMIN'));
+          const canDelete = Boolean(user && (rev.is_owner || user.role === 'SUPER_ADMIN'));
           const initial = (rev.author_name || 'G').trim().charAt(0).toUpperCase();
           return (
             <article

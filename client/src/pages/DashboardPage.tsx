@@ -44,8 +44,8 @@ export function DashboardPage() {
       qc.invalidateQueries({ queryKey: ['notifications'] });
       notify(
         res.delivery.mode === 'live-fcm'
-          ? `Firebase push dispatched (${res.delivery.delivered} device(s)) & saved to MySQL.`
-          : 'Saved to MySQL notifications (Firebase awaiting service-account key).',
+          ? `Push notification dispatched (${res.delivery.delivered} device(s)).`
+          : 'Notification saved to your inbox.',
         res.delivery.mode === 'live-fcm' ? 'success' : 'info'
       );
     },
