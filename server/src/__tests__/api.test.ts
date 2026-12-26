@@ -779,118 +779,23 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
 
     assert.throws(() => safeImageUrlSchema.parse('javascript:alert(1)'));
     assert.throws(() => safeImageUrlSchema.parse('data:text/html;base64,PHNjcmlwdD4='));
-    // Reject share/redirect links like share.google/...
-    assert.throws(() => safeImageUrlSchema.parse('https://share.google/abc123XYZ'));
-    assert.throws(() => safeImageUrlSchema.parse('share.google/abc123XYZ'));
-    assert.throws(() => safeImageUrlSchema.parse('https://maps.app.goo.gl/xyz'));
+    // Any valid http/https or share link is accepted (proxy resolves webpage og:image / hotlink blocks)
+    assert.equal(safeImageUrlSchema.parse('https://share.google/abc123XYZ'), 'https://share.google/abc123XYZ');
+    assert.equal(safeImageUrlSchema.parse('share.google/abc123XYZ'), 'https://share.google/abc123XYZ');
   });
 
-  it('AI photo recommender builds ranked queries, rejects cross-city mismatches, and rejects rare unknown places', async () => {
-    const { buildRankedQueries, scorePhotoCandidate } = await import('../services/photoRecommend.service.js');
-
-    // Ranked queries: specific -> region -> same-area fallback
-    const girCtx = buildRankedQueries({
-      title: 'Gir Safari Lion Tour',
-      location: 'Sasan Gir',
-      region: 'Gujarat',
-      kind: 'tour',
-    });
-    assert.ok(girCtx.queries[0].toLowerCase().includes('sasan gir'));
-    assert.ok(girCtx.queries.some((q) => /gujarat/i.test(q)));
-
-    // Accept genuine Sasan Gir lion photo
-    const okGir = scorePhotoCandidate(
-      {
-        imageUrl: 'https://upload.wikimedia.org/gir-lion.jpg',
-        thumbnailUrl: 'https://upload.wikimedia.org/gir-lion-thumb.jpg',
-        title: 'Asiatic Lions in Gir Forest, Gujarat',
-        metaText: 'Sasan Gir National Park wildlife safari',
-        attribution: 'Wikimedia Commons',
-        source: 'Wikimedia Commons',
-        width: 800,
-        height: 533,
-        fromLandmarkFallback: false,
-      },
-      girCtx
-    );
-    assert.equal(okGir.accepted, true);
-    assert.equal(okGir.confidence, 'Exact match');
-
-    // Reject Ladakh snow mountain for Talala
-    const talalaCtx = buildRankedQueries({
-      title: 'Talala Mango Farm Stay',
-      location: 'Talala',
-      region: 'Gujarat',
-    });
-    const badTalala = scorePhotoCandidate(
-      {
-        imageUrl: 'https://upload.wikimedia.org/ladakh.jpg',
-        thumbnailUrl: 'https://upload.wikimedia.org/ladakh-t.jpg',
-        title: 'Ladakh Snow Mountains Pangong Lake',
-        metaText: 'Himalayan peaks in Leh',
-        attribution: 'Wikimedia Commons',
-        source: 'Wikimedia Commons',
-        width: 800,
-        height: 533,
-        fromLandmarkFallback: false,
-      },
-      talalaCtx
-    );
-    assert.equal(badTalala.accepted, false);
-
-    // Reject Hawa Mahal (Jaipur) for Udaipur
-    const udaipurCtx = buildRankedQueries({
-      title: 'Udaipur Lake Escape',
-      location: 'Udaipur',
-      region: 'Rajasthan',
-    });
-    const badUdaipur = scorePhotoCandidate(
-      {
-        imageUrl: 'https://upload.wikimedia.org/hawa.jpg',
-        thumbnailUrl: 'https://upload.wikimedia.org/hawa-t.jpg',
-        title: 'Hawa Mahal Jaipur Palace',
-        metaText: 'Pink City Jaipur Rajasthan',
-        attribution: 'Wikimedia Commons',
-        source: 'Wikimedia Commons',
-        width: 800,
-        height: 533,
-        fromLandmarkFallback: false,
-      },
-      udaipurCtx
-    );
-    assert.equal(badUdaipur.accepted, false);
-
-    // Reject random person named Sasan Ansari for bare "Sasan"
-    const sasanCtx = buildRankedQueries({ title: 'Sasan Tour', location: 'Sasan', region: 'Gujarat' });
-    const badSasan = scorePhotoCandidate(
-      {
-        imageUrl: 'https://upload.wikimedia.org/person.jpg',
-        thumbnailUrl: 'https://upload.wikimedia.org/person-t.jpg',
-        title: 'Sasan Ansari1',
-        metaText: 'portrait',
-        attribution: 'Wikimedia Commons',
-        source: 'Wikimedia Commons',
-        width: 600,
-        height: 450,
-        fromLandmarkFallback: false,
-      },
-      sasanCtx
-    );
-    assert.equal(badSasan.accepted, false);
-
-    // Verify API endpoint responds cleanly to rare made-up village with no random photo
+  it('Image proxy rejects missing URL and blocks SSRF private/localhost targets', async () => {
     const c = new TestClient(baseUrl);
-    await c.ensureCsrf();
-    const rare = await c.request<{ photos: unknown[]; hasExactOrRegionMatch: boolean }>(
-      'POST',
-      '/api/recommend-photos',
-      {
-        title: 'Zorblaxpuram Village Walk',
-        location: 'Zorblaxpuram Kheda',
-      }
-    );
-    assert.equal(rare.status, 200);
-    assert.equal(rare.data.photos.length, 0);
-    assert.equal(rare.data.hasExactOrRegionMatch, false);
+    const missing = await c.request('GET', '/api/image-proxy');
+    assert.equal(missing.status, 400);
+
+    const loopback = await c.request('GET', '/api/image-proxy?url=http%3A%2F%2F127.0.0.1%3A4000%2Fapi%2Fhealth');
+    assert.equal(loopback.status, 400);
+
+    const localHost = await c.request('GET', '/api/image-proxy?url=http%3A%2F%2Flocalhost%2Fsecret');
+    assert.equal(localHost.status, 400);
+
+    const fileProto = await c.request('GET', '/api/image-proxy?url=file%3A%2F%2F%2Fetc%2Fpasswd');
+    assert.equal(fileProto.status, 400);
   });
 });

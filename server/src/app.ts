@@ -24,7 +24,7 @@ import { supportRouter } from './routes/support.routes.js';
 import { adminRouter } from './routes/admin.routes.js';
 import { eventsRouter } from './routes/events.routes.js';
 import { docsRouter } from './routes/docs.routes.js';
-import { recommendPhotosRouter } from './routes/recommendPhotos.routes.js';
+import { imageProxyRouter } from './routes/imageProxy.routes.js';
 import { getFirebaseStatus } from './services/firebase.service.js';
 
 export function createApp() {
@@ -94,7 +94,7 @@ export function createApp() {
   });
 
   app.use('/api/docs', docsRouter);
-  app.use('/api/recommend-photos', recommendPhotosRouter);
+  app.use('/api/image-proxy', imageProxyRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/destinations', destinationsRouter);
   app.use('/api/itineraries', itinerariesRouter);

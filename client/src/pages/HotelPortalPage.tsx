@@ -369,12 +369,7 @@ export function HotelPortalPage() {
                       compact
                       value={pDraft}
                       onChange={(val) => setNewPhotoByHotel((p) => ({ ...p, [h.id]: val }))}
-                      placeholder="Paste direct hotel photo URL or use AI Recommend Photos"
-                      recommendContext={{
-                        title: h.name,
-                        location: h.address,
-                        kind: 'hotel',
-                      }}
+                      placeholder="Paste any hotel photo URL or Upload from PC"
                     />
                     <button
                       type="button"
@@ -473,16 +468,9 @@ export function HotelPortalPage() {
               <input type="number" min={1} max={5} value={starRating} onChange={(e) => setStarRating(Number(e.target.value))} className="input-field text-sm" placeholder="Stars (1-5)" />
               <div className="sm:col-span-2">
                 <ImageInput
-                  label="Main Hotel Photo URL (optional)"
+                  label="Main Hotel Photo (Any URL or Upload from PC)"
                   value={photoUrl}
                   onChange={setPhotoUrl}
-                  recommendContext={{
-                    title: name,
-                    location: city,
-                    region: address,
-                    description,
-                    kind: 'hotel',
-                  }}
                 />
               </div>
               <input type="time" value={checkInTime} onChange={(e) => setCheckInTime(e.target.value)} className="input-field text-sm" />

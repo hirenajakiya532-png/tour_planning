@@ -1,14 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Building2, Compass, MapPin, Trees, Utensils } from 'lucide-react';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
 const LEGACY_MOUNTAIN_FALLBACK = 'photo-1506905925346-21bda4d32df4';
 const MOUNTAIN_KEYWORDS = /manali|solang|ladakh|leh|shimla|kashmir|gulmarg|spiti|himalaya|mountain|snow|trek|alpine|mussoorie|nainital|darjeeling|sikkim|kedarnath|badrinath/i;
 
 export function shouldUsePlaceholder(src: string | null | undefined, label?: string, location?: string): boolean {
   const val = (src || '').trim();
   if (!val) return true;
-  if (/share\.google\//i.test(val)) return true;
-  // Prevent the legacy snow-mountain fallback from appearing on non-mountain places like Talala / Gir / Somnath
   if (val.includes(LEGACY_MOUNTAIN_FALLBACK)) {
     const text = `${label || ''} ${location || ''}`;
     if (!MOUNTAIN_KEYWORDS.test(text)) return true;
@@ -31,9 +30,18 @@ export function SmartImage({
   category = 'tour',
   className = 'h-full w-full object-cover',
 }: SmartImageProps) {
+  const [triedProxy, setTriedProxy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const showFallback = failed || shouldUsePlaceholder(src, alt, location);
+  const rawSrc = (src || '').trim();
+  const isHttp = /^https?:\/\//i.test(rawSrc);
+
+  useEffect(() => {
+    setTriedProxy(false);
+    setFailed(false);
+  }, [rawSrc]);
+
+  const showFallback = failed || shouldUsePlaceholder(rawSrc, alt, location);
 
   if (showFallback) {
     const displayPlace = (location || alt || 'TOURIFY').trim();
@@ -69,13 +77,25 @@ export function SmartImage({
     );
   }
 
+  const resolvedSrc =
+    triedProxy && isHttp
+      ? `${API_BASE}/image-proxy?url=${encodeURIComponent(rawSrc)}`
+      : rawSrc;
+
   return (
     <img
-      src={src!}
+      src={resolvedSrc}
       alt={alt}
       className={className}
       loading="lazy"
-      onError={() => setFailed(true)}
+      onError={() => {
+        // Auto-retry once through our server-side image proxy (handles hotlink blocks & share/webpage links)
+        if (!triedProxy && isHttp) {
+          setTriedProxy(true);
+        } else {
+          setFailed(true);
+        }
+      }}
     />
   );
 }

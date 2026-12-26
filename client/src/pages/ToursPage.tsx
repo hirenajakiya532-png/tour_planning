@@ -39,7 +39,6 @@ export function ToursPage() {
   // Create Tour Form Fields
   const [title, setTitle] = useState('');
   const [destinationName, setDestinationName] = useState('');
-  const [region, setRegion] = useState('');
   const [durationDays, setDurationDays] = useState(3);
   const [priceInr, setPriceInr] = useState('8500');
   const [maxGroupSize, setMaxGroupSize] = useState(15);
@@ -48,8 +47,6 @@ export function ToursPage() {
   const [highlightsText, setHighlightsText] = useState('');
   const [inclusionsText, setInclusionsText] = useState('');
   const [imageUrl, setImageUrl] = useState('');
-  const [photoAttribution, setPhotoAttribution] = useState('');
-  const [autoPickPhoto, setAutoPickPhoto] = useState(true);
 
   const { user, notify } = useAuth();
   const qc = useQueryClient();
@@ -86,19 +83,14 @@ export function ToursPage() {
           .map((s) => s.trim())
           .filter(Boolean),
         imageUrl: imageUrl.trim() || undefined,
-        region: region.trim(),
-        autoPickPhoto,
-        photoAttribution,
       }),
     onSuccess: () => {
       setTitle('');
       setDestinationName('');
-      setRegion('');
       setSummary('');
       setHighlightsText('');
       setInclusionsText('');
       setImageUrl('');
-      setPhotoAttribution('');
       setShowCreate(false);
       qc.invalidateQueries({ queryKey: ['tours'] });
       qc.invalidateQueries({ queryKey: ['home-tours'] });
@@ -365,24 +357,10 @@ export function ToursPage() {
               <input required value={transportInfo} onChange={(e) => setTransportInfo(e.target.value)} className="input-field mt-1 text-sm" placeholder="e.g. AC Innova + Sunset Boat Ride" />
             </div>
             <div className="sm:col-span-3">
-              <label className="text-[11px] font-semibold text-slate-500">District / State / Region (optional)</label>
-              <input value={region} onChange={(e) => setRegion(e.target.value)} className="input-field mt-1 text-sm" placeholder="e.g. Gujarat, Rajasthan (helps AI match exact location photos)" />
-            </div>
-            <div className="sm:col-span-3">
               <ImageInput
-                label="Tour Photo URL (optional)"
+                label="Tour Photo (Any URL or Upload from PC)"
                 value={imageUrl}
                 onChange={setImageUrl}
-                recommendContext={{
-                  title,
-                  location: destinationName,
-                  region,
-                  description: summary,
-                  kind: 'tour',
-                }}
-                autoPick={autoPickPhoto}
-                onAutoPickChange={setAutoPickPhoto}
-                onAttributionChange={setPhotoAttribution}
               />
             </div>
             <div className="sm:col-span-3">

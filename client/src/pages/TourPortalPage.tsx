@@ -36,7 +36,6 @@ export function TourPortalPage() {
   // Create Tour Form (Free-text destination name — no dropdown restriction!)
   const [title, setTitle] = useState('');
   const [destinationName, setDestinationName] = useState('');
-  const [region, setRegion] = useState('');
   const [durationDays, setDurationDays] = useState(3);
   const [priceInr, setPriceInr] = useState('7500');
   const [maxGroupSize, setMaxGroupSize] = useState(15);
@@ -45,8 +44,6 @@ export function TourPortalPage() {
   const [highlightsText, setHighlightsText] = useState('');
   const [inclusionsText, setInclusionsText] = useState('');
   const [imageUrl, setImageUrl] = useState('');
-  const [photoAttribution, setPhotoAttribution] = useState('');
-  const [autoPickPhoto, setAutoPickPhoto] = useState(true);
 
   // Notify Clients State (Tour Operator's own clients ONLY)
   const [notifyTourId, setNotifyTourId] = useState('');
@@ -85,19 +82,14 @@ export function TourPortalPage() {
         highlights: highlightsText.split(',').map((s) => s.trim()).filter(Boolean),
         inclusions: inclusionsText.split(',').map((s) => s.trim()).filter(Boolean),
         imageUrl: imageUrl.trim() || undefined,
-        region: region.trim(),
-        autoPickPhoto,
-        photoAttribution,
       }),
     onSuccess: () => {
       setTitle('');
       setDestinationName('');
-      setRegion('');
       setSummary('');
       setHighlightsText('');
       setInclusionsText('');
       setImageUrl('');
-      setPhotoAttribution('');
       qc.invalidateQueries({ queryKey: ['operator-portal'] });
       qc.invalidateQueries({ queryKey: ['tours'] });
       qc.invalidateQueries({ queryKey: ['home-tours'] });
@@ -270,22 +262,11 @@ export function TourPortalPage() {
               <textarea required rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} className="input-field text-sm sm:col-span-2" placeholder="Full tour itinerary / summary" />
               <input value={highlightsText} onChange={(e) => setHighlightsText(e.target.value)} className="input-field text-sm" placeholder="Highlights (comma-separated)" />
               <input value={inclusionsText} onChange={(e) => setInclusionsText(e.target.value)} className="input-field text-sm" placeholder="Inclusions (comma-separated)" />
-              <input value={region} onChange={(e) => setRegion(e.target.value)} className="input-field text-sm sm:col-span-2" placeholder="District / State / Region (optional, e.g. Gujarat, Rajasthan — improves AI photo match)" />
               <div className="sm:col-span-2">
                 <ImageInput
-                  label="Tour Photo URL (optional)"
+                  label="Tour Photo (Any URL or Upload from PC)"
                   value={imageUrl}
                   onChange={setImageUrl}
-                  recommendContext={{
-                    title,
-                    location: destinationName,
-                    region,
-                    description: summary,
-                    kind: 'tour',
-                  }}
-                  autoPick={autoPickPhoto}
-                  onAutoPickChange={setAutoPickPhoto}
-                  onAttributionChange={setPhotoAttribution}
                 />
               </div>
             </div>

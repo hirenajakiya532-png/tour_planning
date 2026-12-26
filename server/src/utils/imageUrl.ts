@@ -1,25 +1,13 @@
 import { z } from 'zod';
 
-const SAFE_DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
-const MAX_DATA_URL_LENGTH = 650_000; // ~480 KB binary image after client-side compression
-
-export const REDIRECT_SHARE_HOST_RE =
-  /^https?:\/\/(www\.)?(share\.google|goo\.gl|maps\.app\.goo\.gl|bit\.ly|tinyurl\.com|t\.co|rb\.gy|cutt\.ly|is\.gd)\b/i;
-
-export function isShareOrRedirectUrl(raw: string): boolean {
-  const val = raw.trim();
-  if (!val) return false;
-  if (REDIRECT_SHARE_HOST_RE.test(val)) return true;
-  if (/^https?:\/\/(www\.)?google\.[a-z.]+\/(url|search)\b/i.test(val)) return true;
-  if (/^share\.google\//i.test(val)) return true;
-  return false;
-}
+const SAFE_DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+const MAX_DATA_URL_LENGTH = 700_000; // ~500 KB binary image after client-side compression
 
 /**
- * Normalizes a user-pasted image URL:
+ * Normalizes any pasted photo URL:
  * - trims whitespace
  * - extracts real image URL from Google Images wrapper links (?imgurl=...)
- * - prepends https:// when user omits protocol (e.g. images.unsplash.com/...)
+ * - prepends https:// when user omits protocol (e.g. share.google/..., images.unsplash.com/...)
  * - leaves safe compressed data:image/*;base64 URIs untouched
  */
 export function normalizeImageUrl(raw: string): string {
@@ -37,7 +25,7 @@ export function normalizeImageUrl(raw: string): string {
         val = inner;
       }
     } catch {
-      // fall through to normal validation
+      // fall through
     }
   }
 
@@ -53,10 +41,6 @@ export const safeImageUrlSchema = z
   .string()
   .trim()
   .transform((v) => normalizeImageUrl(v))
-  .refine((v) => !isShareOrRedirectUrl(v), {
-    message:
-      'Share/redirect links like share.google/... are not direct image URLs. Paste a direct image URL (.jpg/.png/.webp), upload a photo, or click "AI Recommend Photos".',
-  })
   .refine(
     (v) => {
       if (!v) return true;
@@ -72,6 +56,6 @@ export const safeImageUrlSchema = z
     },
     {
       message:
-        'Please paste a valid direct image URL (https://...) or upload a JPG/PNG/WebP photo under 450 KB.',
+        'Please enter a valid photo URL (https://...) or upload a JPG/PNG/WebP image from your device.',
     }
   );
