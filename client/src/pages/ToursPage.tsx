@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Calendar, Bus, CheckCircle2, Star, Plus, X, Users, MessageSquare, ArrowLeft, MapPin, ShieldCheck } from 'lucide-react';
+import { Calendar, Bus, CheckCircle2, Plus, X, Users, MessageSquare, ArrowLeft, ArrowRight, MapPin, ShieldCheck } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { addDaysIso, formatInrFromPaise, generateIdempotencyKey } from '../lib/utils';
@@ -159,9 +159,9 @@ export function ToursPage() {
                 <span className="absolute left-4 top-4 rounded-full bg-orange-500 px-3 py-1 text-xs font-bold text-white flex items-center gap-1.5 shadow-md">
                   <Calendar className="h-3.5 w-3.5" /> {t.duration_days} Days
                 </span>
-                <span className="absolute right-4 top-4 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-navy-900 flex items-center gap-1 shadow-md">
-                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {t.rating}
-                  {typeof t.review_count === 'number' ? ` (${t.review_count})` : ''}
+                <span className="absolute right-4 top-4 rounded-lg bg-navy-900/90 px-2.5 py-1 text-xs font-bold text-white flex items-center gap-1 backdrop-blur-sm tabular-nums">
+                  {Number(t.rating).toFixed(1)}
+                  {typeof t.review_count === 'number' && t.review_count > 0 ? ` (${t.review_count})` : ''}
                 </span>
               </div>
               <div className="p-5 sm:p-6">
@@ -295,24 +295,29 @@ export function ToursPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-            Guided Packages + Transport
-          </span>
-          <h1 className="mt-1 font-display text-3xl font-extrabold text-navy-900 dark:text-white">
-            Curated Tour Packages
-          </h1>
-        </div>
-        <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto">
-          <input type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} className="input-field text-xs flex-1 min-w-[140px] sm:flex-none sm:w-40" />
-          <input type="number" min={1} max={10} value={travelers} onChange={(e) => setTravelers(Number(e.target.value))} className="input-field text-xs w-20 sm:w-24" placeholder="Guests" />
-          {canCreate && (
-            <button onClick={() => setShowCreate((s) => !s)} className={showCreate ? 'btn-secondary !py-2 w-full sm:w-auto' : 'btn-primary !py-2 w-full sm:w-auto'}>
-              {showCreate ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-              {showCreate ? 'Close Form' : 'Add Tour Package'}
-            </button>
-          )}
+      <div className="border-b border-slate-200 pb-6 dark:border-navy-800">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Guided Packages &amp; Transport
+            </p>
+            <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-navy-900 dark:text-white">
+              Curated tour packages
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              {(toursQ.data?.tours || []).length} packages with verified transport and instant digital QR entry passes.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 items-center w-full lg:w-auto">
+            <input type="date" value={travelDate} onChange={(e) => setTravelDate(e.target.value)} className="input-field text-sm flex-1 min-w-[140px] sm:flex-none sm:w-40" />
+            <input type="number" min={1} max={10} value={travelers} onChange={(e) => setTravelers(Math.max(1, Number(e.target.value) || 1))} className="input-field text-sm w-20 sm:w-24" placeholder="Guests" />
+            {canCreate && (
+              <button onClick={() => setShowCreate((s) => !s)} className={showCreate ? 'btn-secondary !py-2.5 w-full sm:w-auto' : 'btn-primary !py-2.5 w-full sm:w-auto'}>
+                {showCreate ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                {showCreate ? 'Close form' : 'Add tour'}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -401,88 +406,95 @@ export function ToursPage() {
         </form>
       )}
 
-      <div className="mt-8 grid gap-6 md:grid-cols-2">
+      <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {(toursQ.data?.tours || []).map((t) => (
-          <div key={t.id} className="card-surface overflow-hidden flex flex-col group">
+          <div
+            key={t.id}
+            className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all hover:border-slate-300 hover:shadow-card dark:border-navy-800 dark:bg-navy-900"
+          >
             <button
               type="button"
               onClick={() => setParams({ slug: t.slug })}
-              className="relative h-56 w-full text-left overflow-hidden"
+              className="relative aspect-[16/10] w-full text-left overflow-hidden bg-slate-100 dark:bg-navy-950"
             >
               <SmartImage
                 src={t.image_url}
                 alt={t.title}
                 location={t.city || t.destination_name}
                 category="tour"
-                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
               />
-              <span className="absolute left-3 top-3 rounded-full bg-orange-500 px-3 py-1 text-xs font-bold text-white flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5" /> {t.duration_days} Days
+              <span className="absolute left-3 top-3 rounded-lg bg-navy-900/85 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm inline-flex items-center gap-1">
+                <Calendar className="h-3 w-3" /> {t.duration_days} {t.duration_days === 1 ? 'Day' : 'Days'}
               </span>
-              <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-navy-900 flex items-center gap-1">
-                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {t.rating}
+              <span className="absolute right-3 top-3 rounded-lg bg-navy-900/90 px-2.5 py-1 text-xs font-bold text-white backdrop-blur-sm tabular-nums">
+                {Number(t.rating).toFixed(1)}
               </span>
             </button>
-            <div className="p-6 flex-1 flex flex-col justify-between">
+
+            <div className="p-5 flex-1 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between gap-2 text-xs font-bold text-sky-600 dark:text-sky-400 uppercase">
-                  <span>{t.destination_name}</span>
-                  <span className="flex items-center gap-1 text-slate-400 normal-case font-medium">
-                    <Users className="h-3.5 w-3.5" /> Max {t.max_group_size}
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1 truncate font-medium">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    {t.destination_name}
+                  </span>
+                  <span className="inline-flex items-center gap-1 shrink-0 text-[11px] text-slate-400">
+                    <Users className="h-3 w-3" /> Max {t.max_group_size}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setParams({ slug: t.slug })}
-                  className="mt-1 text-left font-display text-xl font-bold text-navy-900 hover:text-sky-600 dark:text-white dark:hover:text-sky-400 transition-colors"
+                  className="mt-1.5 text-left font-display text-lg font-bold leading-snug text-navy-900 group-hover:text-sky-700 dark:text-white dark:group-hover:text-sky-400 transition-colors line-clamp-2"
                 >
                   {t.title}
                 </button>
-                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t.summary}</p>
-                <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
-                  <Bus className="h-4 w-4 text-orange-500" /> {t.transport_info}
+                <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                  {t.summary}
+                </p>
+                <div className="mt-3 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <Bus className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  <span className="truncate">{t.transport_info}</span>
                 </div>
-                {(t.highlights || []).length > 0 && (
+                {(t.inclusions || []).length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
-                    {t.highlights.map((h) => (
-                      <span key={h} className="rounded-md bg-orange-50 px-2 py-0.5 text-[11px] font-medium text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">
-                        {h}
+                    {t.inclusions.slice(0, 3).map((inc) => (
+                      <span
+                        key={inc}
+                        className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-navy-800 dark:text-slate-300"
+                      >
+                        {inc}
                       </span>
                     ))}
                   </div>
                 )}
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  {(t.inclusions || []).map((inc) => (
-                    <span key={inc} className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" /> {inc}
-                    </span>
-                  ))}
-                </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-navy-800 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-5 pt-4 border-t border-slate-100 dark:border-navy-800 flex items-end justify-between gap-2">
                 <div>
                   <div className="text-[11px] text-slate-400">Per traveler (+ 5% GST)</div>
-                  <div className="font-display text-2xl font-extrabold text-navy-900 dark:text-white">
+                  <div className="font-display text-xl font-bold text-navy-900 dark:text-white tabular-nums">
                     {formatInrFromPaise(t.price_paise)}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setReviewTour(t)}
-                    className="btn-secondary !py-2 !px-3 text-xs flex-1 sm:flex-none"
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:border-slate-400 dark:border-navy-700 dark:text-slate-300"
+                    title="View reviews"
                   >
-                    <MessageSquare className="h-3.5 w-3.5 text-orange-500" />
-                    Reviews{typeof t.review_count === 'number' && t.review_count > 0 ? ` (${t.review_count})` : ''}
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    {typeof t.review_count === 'number' && t.review_count > 0 ? t.review_count : 'Reviews'}
                   </button>
-                  {user ? (
-                    <button onClick={() => bookTour.mutate(t.id)} disabled={bookTour.isPending} className="btn-accent flex-1 sm:flex-none">
-                      Book Tour ({travelers})
-                    </button>
-                  ) : (
-                    <Link to="/login" className="btn-primary flex-1 sm:flex-none">Sign in to Book</Link>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setParams({ slug: t.slug })}
+                    className="btn-primary !py-2 !px-3.5 !text-xs inline-flex items-center gap-1"
+                  >
+                    Details <ArrowRight className="h-3 w-3" />
+                  </button>
                 </div>
               </div>
             </div>
