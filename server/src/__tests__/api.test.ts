@@ -746,4 +746,38 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     assert.equal(dupPhone.status, 409);
     assert.match(dupPhone.data.error.message, /already registered/i);
   });
+
+  it('Tour detail endpoint returns tour and reviews without operator_id, and imageUrl accepts uploads & Google imgres links', async () => {
+    const client = new TestClient(baseUrl);
+    await client.ensureCsrf();
+
+    const list = await client.request<{ tours: Array<{ slug: string }> }>('GET', '/api/tours');
+    assert.ok(list.data.tours.length > 0);
+    const slug = list.data.tours[0].slug;
+
+    const detail = await client.request<{ tour: Record<string, unknown>; reviews: Array<unknown> }>('GET', `/api/tours/${slug}`);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.data.tour.slug, slug);
+    assert.equal('operator_id' in detail.data.tour, false);
+    assert.ok(Array.isArray(detail.data.reviews));
+
+    const notFound = await client.request('GET', '/api/tours/does-not-exist-tour');
+    assert.equal(notFound.status, 404);
+
+    // Confirm safeImageUrlSchema unwraps Google imgres URLs and rejects unsafe javascript: URIs
+    const { safeImageUrlSchema } = await import('../utils/imageUrl.js');
+    const unwrapped = safeImageUrlSchema.parse(
+      'https://www.google.com/imgres?imgurl=https://images.unsplash.com/photo-1507525428034-b723cf961d3e&imgrefurl=https://example.com'
+    );
+    assert.equal(unwrapped, 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e');
+
+    const withProto = safeImageUrlSchema.parse('images.unsplash.com/photo-1507525428034-b723cf961d3e');
+    assert.equal(withProto, 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e');
+
+    const validData = safeImageUrlSchema.parse('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD=');
+    assert.ok(validData.startsWith('data:image/jpeg;base64,'));
+
+    assert.throws(() => safeImageUrlSchema.parse('javascript:alert(1)'));
+    assert.throws(() => safeImageUrlSchema.parse('data:text/html;base64,PHNjcmlwdD4='));
+  });
 });

@@ -11,6 +11,7 @@ import { createStayPassTx } from '../services/pass.service.js';
 import { logAudit, reqMeta } from '../services/audit.service.js';
 import { realtime } from '../services/realtime.service.js';
 import { sendFirebaseNotification } from '../services/firebase.service.js';
+import { safeImageUrlSchema } from '../utils/imageUrl.js';
 
 export const hotelsRouter = Router();
 
@@ -83,7 +84,7 @@ const createPartnerHotelSchema = z.object({
   starRating: z.number().int().min(1).max(5).default(4),
   checkInTime: z.string().regex(/^\d{2}:\d{2}$/).default('14:00'),
   checkOutTime: z.string().regex(/^\d{2}:\d{2}$/).default('11:00'),
-  photoUrl: z.string().url().optional(),
+  photoUrl: safeImageUrlSchema.optional(),
   contactPhone: z.string().trim().min(7).max(30).optional(),
   contactEmail: z.string().trim().email().max(255).optional(),
   amenities: z.array(z.string().trim().min(1).max(40)).max(12).optional().default(['Free Wi-Fi', '24h Reception']),
@@ -249,7 +250,7 @@ hotelsRouter.post(
 hotelsRouter.post(
   '/partner/:hotelId/photos',
   requireRole('HOTEL_ADMIN', 'SUPER_ADMIN'),
-  validateBody(z.object({ photoUrl: z.string().url() })),
+  validateBody(z.object({ photoUrl: safeImageUrlSchema })),
   async (req, res, next) => {
     try {
       const hotelId = assertUuid(String(req.params.hotelId), 'hotelId');
@@ -280,7 +281,7 @@ hotelsRouter.post(
       category: z.string().trim().min(2).max(60).default('Main Course'),
       priceInr: z.number().min(0).max(50_000),
       isVeg: z.boolean().default(true),
-      imageUrl: z.string().url().optional(),
+      imageUrl: safeImageUrlSchema.optional(),
     })
   ),
   async (req, res, next) => {

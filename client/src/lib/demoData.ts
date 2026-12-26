@@ -770,6 +770,17 @@ export function getDemoCatalogFallback(rawPath: string): unknown | null {
     return { tours: filtered, isDemoPreview: true };
   }
 
+  // Tour detail
+  if (pathname.startsWith('/tours/') && pathname !== '/tours/my-bookings' && !pathname.startsWith('/tours/operator')) {
+    const slug = pathname.replace('/tours/', '');
+    const tour = DEMO_TOURS.find((t) => t.slug === slug) || DEMO_TOURS[0];
+    return {
+      tour,
+      reviews: DEMO_REVIEWS.filter((r) => r.target_type === 'TOUR'),
+      isDemoPreview: true,
+    };
+  }
+
   // Featured reviews
   if (pathname === '/reviews/featured') {
     return { reviews: DEMO_REVIEWS, isDemoPreview: true };

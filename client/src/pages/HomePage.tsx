@@ -248,11 +248,22 @@ export function HomePage() {
 
         <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {(toursQ.data?.tours || []).map((t) => (
-            <div key={t.id} className="card-surface overflow-hidden flex flex-col">
-              <div className="relative h-44">
-                <img src={t.image_url} alt={t.title} className="h-full w-full object-cover" />
+            <Link
+              key={t.id}
+              to={`/tours?slug=${encodeURIComponent(t.slug)}`}
+              className="group card-surface overflow-hidden flex flex-col hover:-translate-y-1 hover:shadow-premium"
+            >
+              <div className="relative h-44 overflow-hidden">
+                <img
+                  src={t.image_url}
+                  alt={t.title}
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
                 <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-orange-500 px-2.5 py-1 text-xs font-bold text-white">
                   <Calendar className="h-3 w-3" /> {t.duration_days} Days
+                </span>
+                <span className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-xs font-bold text-navy-900">
+                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {t.rating}
                 </span>
               </div>
               <div className="flex flex-1 flex-col justify-between p-4">
@@ -269,12 +280,12 @@ export function HomePage() {
                       {formatInrFromPaise(t.price_paise)}
                     </div>
                   </div>
-                  <Link to="/tours" className="btn-primary !py-2 !px-3.5 !text-xs">
-                    Book
-                  </Link>
+                  <span className="btn-primary !py-2 !px-3.5 !text-xs">
+                    View Details
+                  </span>
                 </div>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </section>

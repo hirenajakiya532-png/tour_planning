@@ -17,13 +17,13 @@ import {
   Ticket,
   Bell,
   Send,
-  ImagePlus,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDate, formatInrFromPaise, statusBadgeClass } from '../lib/utils';
 import { PartnerShell } from '../components/layout/PartnerShell';
 import { QrScannerPanel } from '../components/pass/QrScannerPanel';
+import { ImageInput } from '../components/ui/ImageInput';
 
 type Tab = 'overview' | 'tours' | 'requests' | 'scanner' | 'notify';
 
@@ -261,19 +261,12 @@ export function TourPortalPage() {
               <textarea required rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} className="input-field text-sm sm:col-span-2" placeholder="Full tour itinerary / summary" />
               <input value={highlightsText} onChange={(e) => setHighlightsText(e.target.value)} className="input-field text-sm" placeholder="Highlights (comma-separated)" />
               <input value={inclusionsText} onChange={(e) => setInclusionsText(e.target.value)} className="input-field text-sm" placeholder="Inclusions (comma-separated)" />
-              <div className="sm:col-span-2 space-y-2">
-                <label className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
-                  <ImagePlus className="h-4 w-4 text-sky-500" /> Tour Photo URL (optional)
-                </label>
-                <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="input-field text-sm" placeholder="https://example.com/tour-photo.jpg" />
-                {imageUrl.trim() && (
-                  <img
-                    src={imageUrl.trim()}
-                    alt="Tour preview"
-                    className="h-36 w-full max-w-sm rounded-2xl object-cover border border-slate-200 dark:border-navy-700"
-                    onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-                  />
-                )}
+              <div className="sm:col-span-2">
+                <ImageInput
+                  label="Tour Photo (Paste URL or Upload from Device)"
+                  value={imageUrl}
+                  onChange={setImageUrl}
+                />
               </div>
             </div>
             <button disabled={createTour.isPending} className="btn-accent">

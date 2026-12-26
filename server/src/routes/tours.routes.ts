@@ -11,6 +11,7 @@ import { createEntryPassTx } from '../services/pass.service.js';
 import { logAudit, reqMeta } from '../services/audit.service.js';
 import { sendFirebaseNotification } from '../services/firebase.service.js';
 import { realtime } from '../services/realtime.service.js';
+import { safeImageUrlSchema } from '../utils/imageUrl.js';
 
 export const toursRouter = Router();
 
@@ -61,7 +62,7 @@ const createTourSchema = z.object({
   transportInfo: z.string().trim().min(3).max(160),
   highlights: z.array(z.string().trim().min(1).max(80)).max(12).optional().default([]),
   inclusions: z.array(z.string().trim().min(1).max(80)).max(12).optional().default([]),
-  imageUrl: z.string().url().optional(),
+  imageUrl: safeImageUrlSchema.optional(),
   isTrending: z.boolean().optional().default(true),
 });
 
@@ -313,6 +314,32 @@ toursRouter.get('/my-bookings', requireAuth, async (req, res, next) => {
       [req.user!.id]
     );
     res.json({ bookings: rows.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Public tour detail endpoint (placed AFTER static routes like /my-bookings and /operator/my-tours)
+toursRouter.get('/:slug', async (req, res, next) => {
+  try {
+    const tRes = await db.query<{ id: string }>(
+      `SELECT t.*, d.name AS destination_name, d.city, d.state, d.slug AS destination_slug
+       FROM tour_packages t JOIN destinations d ON d.id = t.destination_id
+       WHERE t.slug = $1 AND t.is_active = TRUE`,
+      [req.params.slug]
+    );
+    if (tRes.rowCount === 0) throw new NotFoundError('Tour package not found.');
+    const tourRow = tRes.rows[0] as Record<string, unknown>;
+    const reviewsRes = await db.query(
+      `SELECT r.id, r.target_type, r.target_id, r.rating, r.title, r.comment, r.created_at,
+              u.full_name AS author_name
+       FROM reviews r JOIN users u ON u.id = r.user_id
+       WHERE r.target_type = 'TOUR' AND r.target_id = $1
+       ORDER BY r.created_at DESC`,
+      [tourRow.id]
+    );
+    const { operator_id: _oid, ...safeTour } = tourRow;
+    res.json({ tour: safeTour, reviews: reviewsRes.rows });
   } catch (err) {
     next(err);
   }

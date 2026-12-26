@@ -25,6 +25,7 @@ import { useAuth } from '../lib/auth';
 import { formatDate, formatInrFromPaise, statusBadgeClass } from '../lib/utils';
 import { PartnerShell } from '../components/layout/PartnerShell';
 import { QrScannerPanel } from '../components/pass/QrScannerPanel';
+import { ImageInput } from '../components/ui/ImageInput';
 
 type Tab = 'overview' | 'properties' | 'requests' | 'scanner' | 'notify';
 
@@ -362,20 +363,20 @@ export function HotelPortalPage() {
                       <img key={`${src}-${i}`} src={src} alt={h.name} className="h-16 w-24 shrink-0 rounded-xl object-cover border border-slate-200 dark:border-navy-700" />
                     ))}
                   </div>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
+                  <div className="space-y-2">
+                    <ImageInput
+                      compact
                       value={pDraft}
-                      onChange={(e) => setNewPhotoByHotel((p) => ({ ...p, [h.id]: e.target.value }))}
-                      placeholder="Paste hotel photo URL (https://...)"
-                      className="input-field !py-2 text-xs flex-1 min-w-0"
+                      onChange={(val) => setNewPhotoByHotel((p) => ({ ...p, [h.id]: val }))}
+                      placeholder="Paste hotel photo URL or upload from device"
                     />
                     <button
                       type="button"
                       disabled={!pDraft.trim() || addPhoto.isPending}
                       onClick={() => addPhoto.mutate({ hotelId: h.id, url: pDraft.trim() })}
-                      className="btn-secondary !py-2 !text-xs w-full sm:w-auto shrink-0"
+                      className="btn-secondary !py-2 !text-xs w-full sm:w-auto"
                     >
-                      Add Photo
+                      {addPhoto.isPending ? 'Saving Photo…' : 'Save Photo to Gallery'}
                     </button>
                   </div>
                 </div>
@@ -464,7 +465,13 @@ export function HotelPortalPage() {
               <input type="number" min={1} max={12} value={maxGuests} onChange={(e) => setMaxGuests(Number(e.target.value))} className="input-field text-sm" placeholder="Max guests" />
               <input type="number" min={1} max={100} value={totalInventory} onChange={(e) => setTotalInventory(Number(e.target.value))} className="input-field text-sm" placeholder="Total rooms" />
               <input type="number" min={1} max={5} value={starRating} onChange={(e) => setStarRating(Number(e.target.value))} className="input-field text-sm" placeholder="Stars (1-5)" />
-              <input value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} className="input-field text-sm" placeholder="Main Photo URL (optional)" />
+              <div className="sm:col-span-2">
+                <ImageInput
+                  label="Main Hotel Photo (Paste URL or Upload from Device)"
+                  value={photoUrl}
+                  onChange={setPhotoUrl}
+                />
+              </div>
               <input type="time" value={checkInTime} onChange={(e) => setCheckInTime(e.target.value)} className="input-field text-sm" />
               <input type="time" value={checkOutTime} onChange={(e) => setCheckOutTime(e.target.value)} className="input-field text-sm" />
             </div>
