@@ -160,9 +160,15 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
       throw new BadRequestError('Please enter your Tour Package title and destination city.');
     }
 
-    const existing = await db.query('SELECT id FROM users WHERE email = $1', [email]);
-    if (existing.rowCount > 0) {
-      throw new ConflictError('An account with this email already exists.');
+    const existingEmail = await db.query('SELECT id FROM users WHERE email = $1', [email]);
+    if (existingEmail.rowCount > 0) {
+      throw new ConflictError('You are already registered with this email. Please sign in instead.');
+    }
+    if (phone) {
+      const existingPhone = await db.query('SELECT id FROM users WHERE phone = $1', [phone]);
+      if (existingPhone.rowCount > 0) {
+        throw new ConflictError('You are already registered with this mobile number. Please sign in instead.');
+      }
     }
 
     // Security: never allow self-registering as SUPER_ADMIN

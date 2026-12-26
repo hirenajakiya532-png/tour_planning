@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck, Lock, Mail, ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -48,6 +49,7 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const { refreshUser, notify } = useAuth();
+  const qc = useQueryClient();
   const navigate = useNavigate();
 
   const submit = async (e: React.FormEvent) => {
@@ -158,6 +160,7 @@ export function RegisterPage() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const { refreshUser, notify } = useAuth();
+  const qc = useQueryClient();
   const navigate = useNavigate();
 
   const startCooldown = () => {
@@ -248,12 +251,21 @@ export function RegisterPage() {
           : {}),
       });
       await refreshUser();
+      qc.invalidateQueries({ queryKey: ['hotels'] });
+      qc.invalidateQueries({ queryKey: ['home-hotels'] });
+      qc.invalidateQueries({ queryKey: ['tours'] });
+      qc.invalidateQueries({ queryKey: ['home-tours'] });
+      qc.invalidateQueries({ queryKey: ['destinations'] });
       setOtpStep(true);
       setOtpMsg(`A 6-digit verification OTP has been sent to ${email}.`);
       startCooldown();
       notify('OTP sent to your email!', 'success');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Registration failed.');
+      const msg = err instanceof ApiError ? err.message : 'Registration failed.';
+      setError(msg);
+      if (err instanceof ApiError && err.status === 409) {
+        notify(msg, 'warning');
+      }
     } finally {
       setBusy(false);
     }
@@ -312,8 +324,13 @@ export function RegisterPage() {
               <p className="mt-1 text-xs">{otpMsg}</p>
             </div>
             {error && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                {error}
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200">
+                <p>{error}</p>
+                {/already registered/i.test(error) && (
+                  <Link to="/login" className="mt-1.5 inline-block text-xs font-bold text-sky-700 underline dark:text-sky-300">
+                    Sign in to your existing account →
+                  </Link>
+                )}
               </div>
             )}
             <div>
@@ -350,8 +367,13 @@ export function RegisterPage() {
         ) : (
           <form onSubmit={submit} className="mt-6 space-y-4">
             {error && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                {error}
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200">
+                <p>{error}</p>
+                {/already registered/i.test(error) && (
+                  <Link to="/login" className="mt-1.5 inline-block text-xs font-bold text-sky-700 underline dark:text-sky-300">
+                    Sign in to your existing account →
+                  </Link>
+                )}
               </div>
             )}
             <div>

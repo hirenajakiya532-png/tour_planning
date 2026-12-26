@@ -55,7 +55,7 @@ hotelsRouter.get('/', async (req, res, next) => {
       clauses.push(`h.min_price_paise <= $${params.length}`);
     }
 
-    let orderBy = 'h.rating DESC';
+    let orderBy = 'h.created_at DESC, h.rating DESC';
     if (sort === 'price_asc') orderBy = 'h.min_price_paise ASC';
     if (sort === 'price_desc') orderBy = 'h.min_price_paise DESC';
 

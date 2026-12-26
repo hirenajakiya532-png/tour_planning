@@ -27,7 +27,7 @@ destinationsRouter.get('/', async (req, res, next) => {
 
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const rows = await db.query(
-      `SELECT * FROM destinations ${where} ORDER BY is_popular DESC, rating DESC`,
+      `SELECT * FROM destinations ${where} ORDER BY is_popular DESC, created_at DESC, rating DESC`,
       params
     );
     res.json({ destinations: rows.rows });

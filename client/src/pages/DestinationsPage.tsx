@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { Search, MapPin, Star, Clock, Ticket, ArrowLeft } from 'lucide-react';
+import { Search, MapPin, Star, Clock, Ticket, ArrowLeft, Compass } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatInr, formatInrFromPaise, addDaysIso } from '../lib/utils';
@@ -15,6 +15,14 @@ export function DestinationsPage() {
   const [q, setQ] = useState(params.get('q') || '');
   const [category, setCategory] = useState('All');
   const { user, notify } = useAuth();
+  const lastNotifiedEmptyRef = useRef<string>('');
+
+  useEffect(() => {
+    const paramQ = params.get('q');
+    if (paramQ !== null && paramQ !== q && !selectedSlug) {
+      setQ(paramQ);
+    }
+  }, [params, selectedSlug]);
 
   const listQ = useQuery({
     queryKey: ['destinations', q, category],
@@ -23,6 +31,29 @@ export function DestinationsPage() {
         `/destinations?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}`
       ),
   });
+
+  useEffect(() => {
+    if (selectedSlug || listQ.isLoading || !listQ.isFetched) return;
+    const results = listQ.data?.destinations || [];
+    const term = q.trim();
+    const key = `${term.toLowerCase()}|${category}`;
+
+    if (results.length === 0 && (term || category !== 'All')) {
+      const timer = setTimeout(() => {
+        if (lastNotifiedEmptyRef.current !== key) {
+          lastNotifiedEmptyRef.current = key;
+          notify(
+            `Sorry! "${term || category}" is not available in Explore Destinations yet.`,
+            'warning'
+          );
+        }
+      }, 450);
+      return () => clearTimeout(timer);
+    }
+    if (results.length > 0) {
+      lastNotifiedEmptyRef.current = '';
+    }
+  }, [q, category, selectedSlug, listQ.isLoading, listQ.isFetched, listQ.data, notify]);
 
   const detailQ = useQuery({
     queryKey: ['destination-detail', selectedSlug],
@@ -199,32 +230,67 @@ export function DestinationsPage() {
         ))}
       </div>
 
-      <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {destinations.map((d) => (
-          <button
-            key={String(d.id)}
-            onClick={() => setParams({ slug: String(d.slug) })}
-            className="card-surface overflow-hidden text-left group hover:-translate-y-1"
-          >
-            <div className="relative h-44 overflow-hidden">
-              <img src={String(d.image_url)} alt={String(d.name)} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" />
-              <span className="absolute top-3 right-3 rounded-full bg-white/95 px-2 py-0.5 text-xs font-bold text-navy-900 flex items-center gap-1">
-                <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {String(d.rating)}
-              </span>
-            </div>
-            <div className="p-4">
-              <span className="text-[11px] font-bold uppercase text-orange-500">{String(d.category)}</span>
-              <h3 className="mt-0.5 font-display font-bold text-navy-900 dark:text-white">{String(d.name)}</h3>
-              <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                <MapPin className="h-3.5 w-3.5" /> {String(d.city)}, {String(d.state)}
-              </p>
-              <div className="mt-3 text-xs font-semibold text-sky-600 dark:text-sky-400">
-                Avg Budget: {formatInr(d.avg_budget_inr as number)}
+      {!listQ.isLoading && destinations.length === 0 && (
+        <div className="mt-8 card-surface p-8 sm:p-12 text-center max-w-2xl mx-auto border-amber-200 dark:border-amber-900/60">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-500 dark:bg-amber-950/50 dark:text-amber-400">
+            <Compass className="h-7 w-7" />
+          </span>
+          <h2 className="mt-4 font-display text-2xl font-extrabold text-navy-900 dark:text-white">
+            Sorry! Place Not Available
+          </h2>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+            Sorry, we couldn&apos;t find{' '}
+            <strong className="text-navy-900 dark:text-white">
+              &ldquo;{q.trim() || category}&rdquo;
+            </strong>{' '}
+            in Explore Destinations right now. Try another city name or browse our available hotels and tour packages.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setQ('');
+                setCategory('All');
+                setParams({});
+              }}
+              className="btn-accent !py-2"
+            >
+              Show All Destinations
+            </button>
+            <Link to="/hotels" className="btn-secondary !py-2">Browse Hotels</Link>
+            <Link to="/tours" className="btn-secondary !py-2">Browse Tours</Link>
+          </div>
+        </div>
+      )}
+
+      {destinations.length > 0 && (
+        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {destinations.map((d) => (
+            <button
+              key={String(d.id)}
+              onClick={() => setParams({ slug: String(d.slug) })}
+              className="card-surface overflow-hidden text-left group hover:-translate-y-1"
+            >
+              <div className="relative h-44 overflow-hidden">
+                <img src={String(d.image_url)} alt={String(d.name)} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                <span className="absolute top-3 right-3 rounded-full bg-white/95 px-2 py-0.5 text-xs font-bold text-navy-900 flex items-center gap-1">
+                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {String(d.rating)}
+                </span>
               </div>
-            </div>
-          </button>
-        ))}
-      </div>
+              <div className="p-4">
+                <span className="text-[11px] font-bold uppercase text-orange-500">{String(d.category)}</span>
+                <h3 className="mt-0.5 font-display font-bold text-navy-900 dark:text-white">{String(d.name)}</h3>
+                <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                  <MapPin className="h-3.5 w-3.5" /> {String(d.city)}, {String(d.state)}
+                </p>
+                <div className="mt-3 text-xs font-semibold text-sky-600 dark:text-sky-400">
+                  Avg Budget: {formatInr(d.avg_budget_inr as number)}
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
 
       {allMapPts.length > 0 && (
         <div className="mt-12 card-surface p-5">

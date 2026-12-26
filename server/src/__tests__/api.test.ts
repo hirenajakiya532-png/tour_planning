@@ -650,7 +650,7 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     const reg = await reviewer.request('POST', '/api/auth/register', {
       fullName: 'Happy Reviewer',
       email: 'reviewer.test@example.com',
-      phone: '9123456789',
+      phone: '9111222333',
       password: 'ReviewPassword#1',
     });
     assert.equal(reg.status, 201);
@@ -722,5 +722,28 @@ describe('TOURIFY Full-Stack API & Security Tests', () => {
     assert.equal(del.status, 200);
     assert.equal(del.data.ok, true);
     assert.equal(del.data.stats.reviewCount, hRev.data.stats.reviewCount - 1);
+  });
+
+  it('Duplicate registration by email or mobile returns 409 "You are already registered"', async () => {
+    const dup = new TestClient(baseUrl);
+    await dup.ensureCsrf();
+
+    const dupEmail = await dup.request<{ error: { message: string } }>('POST', '/api/auth/register', {
+      fullName: 'Duplicate Person',
+      email: 'explorer.test@example.com',
+      phone: '9444555666',
+      password: 'DupPassword#1',
+    });
+    assert.equal(dupEmail.status, 409);
+    assert.match(dupEmail.data.error.message, /already registered/i);
+
+    const dupPhone = await dup.request<{ error: { message: string } }>('POST', '/api/auth/register', {
+      fullName: 'Duplicate Phone',
+      email: 'fresh.email@example.com',
+      phone: '9876543210',
+      password: 'DupPassword#1',
+    });
+    assert.equal(dupPhone.status, 409);
+    assert.match(dupPhone.data.error.message, /already registered/i);
   });
 });

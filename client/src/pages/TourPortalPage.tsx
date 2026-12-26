@@ -91,7 +91,10 @@ export function TourPortalPage() {
       setImageUrl('');
       qc.invalidateQueries({ queryKey: ['operator-portal'] });
       qc.invalidateQueries({ queryKey: ['tours'] });
-      notify('Tour package published live!', 'success');
+      qc.invalidateQueries({ queryKey: ['home-tours'] });
+      qc.invalidateQueries({ queryKey: ['destinations'] });
+      qc.invalidateQueries({ queryKey: ['home-destinations'] });
+      notify('Tour package published live! Clients can now see it on Tours & Home.', 'success');
     },
     onError: (e) => notify(e instanceof ApiError ? e.message : 'Failed to create tour', 'warning'),
   });

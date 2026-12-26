@@ -40,7 +40,7 @@ toursRouter.get('/', async (req, res, next) => {
       `SELECT t.*, d.name AS destination_name, d.city, d.slug AS destination_slug
        FROM tour_packages t JOIN destinations d ON d.id = t.destination_id
        WHERE ${clauses.join(' AND ')}
-       ORDER BY t.is_trending DESC, t.rating DESC`,
+       ORDER BY t.is_trending DESC, t.created_at DESC, t.rating DESC`,
       params
     );
     const safeTours = rows.rows.map(({ operator_id: _oid, ...rest }) => rest);

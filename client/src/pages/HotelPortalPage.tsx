@@ -112,7 +112,11 @@ export function HotelPortalPage() {
       setDescription('');
       setPhotoUrl('');
       qc.invalidateQueries({ queryKey: ['partner-hotels'] });
-      notify('Hotel / Hostel profile published live!', 'success');
+      qc.invalidateQueries({ queryKey: ['hotels'] });
+      qc.invalidateQueries({ queryKey: ['home-hotels'] });
+      qc.invalidateQueries({ queryKey: ['hotel-detail'] });
+      qc.invalidateQueries({ queryKey: ['destinations'] });
+      notify('Hotel / Hostel profile published live! Clients can now see it on Hotels & Home.', 'success');
     },
     onError: (e) => notify(e instanceof ApiError ? e.message : 'Could not create hotel profile', 'warning'),
   });
@@ -123,6 +127,9 @@ export function HotelPortalPage() {
     onSuccess: (_res, vars) => {
       setNewPhotoByHotel((p) => ({ ...p, [vars.hotelId]: '' }));
       qc.invalidateQueries({ queryKey: ['partner-hotels'] });
+      qc.invalidateQueries({ queryKey: ['hotels'] });
+      qc.invalidateQueries({ queryKey: ['home-hotels'] });
+      qc.invalidateQueries({ queryKey: ['hotel-detail'] });
       notify('Hotel photo added to gallery!', 'success');
     },
     onError: (e) => notify(e instanceof ApiError ? e.message : 'Invalid photo URL', 'warning'),
@@ -142,6 +149,7 @@ export function HotelPortalPage() {
         [vars.hotelId]: { itemName: '', category: 'Breakfast', priceInr: '250', isVeg: true },
       }));
       qc.invalidateQueries({ queryKey: ['partner-hotels'] });
+      qc.invalidateQueries({ queryKey: ['hotel-detail'] });
       notify('Food menu item added!', 'success');
     },
     onError: (e) => notify(e instanceof ApiError ? e.message : 'Failed to add menu item', 'warning'),
@@ -152,6 +160,7 @@ export function HotelPortalPage() {
       api.delete(`/hotels/partner/${hotelId}/food-menu/${itemId}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['partner-hotels'] });
+      qc.invalidateQueries({ queryKey: ['hotel-detail'] });
       notify('Menu item removed', 'info');
     },
   });
