@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatInr, formatInrFromPaise } from '../lib/utils';
+import { SmartImage } from '../components/ui/SmartImage';
 
 interface Destination {
   id: string;
@@ -254,9 +255,11 @@ export function HomePage() {
               className="group card-surface overflow-hidden flex flex-col hover:-translate-y-1 hover:shadow-premium"
             >
               <div className="relative h-44 overflow-hidden">
-                <img
+                <SmartImage
                   src={t.image_url}
                   alt={t.title}
+                  location={t.destination_name}
+                  category="tour"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-orange-500 px-2.5 py-1 text-xs font-bold text-white">
@@ -337,9 +340,11 @@ export function HomePage() {
           {(hotelsQ.data?.hotels || []).slice(0, 3).map((h) => (
             <Link key={h.id} to={`/hotels?slug=${h.slug}`} className="card-surface overflow-hidden group">
               <div className="relative h-48 overflow-hidden">
-                <img
+                <SmartImage
                   src={h.photos?.[0] || ''}
                   alt={h.name}
+                  location={h.city}
+                  category="hotel"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <span className="absolute right-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-navy-900 flex items-center gap-1">

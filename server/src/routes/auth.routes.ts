@@ -276,7 +276,7 @@ authRouter.post('/register', authLimiter, validateBody(registerSchema), async (r
           const pricePaise = Math.round((tourPriceInr || 4999) * 100);
           const days = tourDurationDays || 3;
           const transport = tourTransport || 'AC Coach + Local Guide';
-          const photo = 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1000&q=80';
+          const photo = '';
 
           await tx.query(
             `INSERT INTO tour_packages

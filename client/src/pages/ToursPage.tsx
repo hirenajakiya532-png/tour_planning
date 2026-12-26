@@ -7,6 +7,7 @@ import { useAuth } from '../lib/auth';
 import { addDaysIso, formatInrFromPaise, generateIdempotencyKey } from '../lib/utils';
 import { ReviewsSection } from '../components/reviews/ReviewsSection';
 import { ImageInput } from '../components/ui/ImageInput';
+import { SmartImage } from '../components/ui/SmartImage';
 
 interface Tour {
   id: string;
@@ -38,6 +39,7 @@ export function ToursPage() {
   // Create Tour Form Fields
   const [title, setTitle] = useState('');
   const [destinationName, setDestinationName] = useState('');
+  const [region, setRegion] = useState('');
   const [durationDays, setDurationDays] = useState(3);
   const [priceInr, setPriceInr] = useState('8500');
   const [maxGroupSize, setMaxGroupSize] = useState(15);
@@ -46,6 +48,8 @@ export function ToursPage() {
   const [highlightsText, setHighlightsText] = useState('');
   const [inclusionsText, setInclusionsText] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [photoAttribution, setPhotoAttribution] = useState('');
+  const [autoPickPhoto, setAutoPickPhoto] = useState(true);
 
   const { user, notify } = useAuth();
   const qc = useQueryClient();
@@ -81,14 +85,19 @@ export function ToursPage() {
           .map((s) => s.trim())
           .filter(Boolean),
         imageUrl: imageUrl.trim() || undefined,
+        region: region.trim(),
+        autoPickPhoto,
+        photoAttribution,
       }),
     onSuccess: () => {
       setTitle('');
       setDestinationName('');
+      setRegion('');
       setSummary('');
       setHighlightsText('');
       setInclusionsText('');
       setImageUrl('');
+      setPhotoAttribution('');
       setShowCreate(false);
       qc.invalidateQueries({ queryKey: ['tours'] });
       qc.invalidateQueries({ queryKey: ['home-tours'] });
@@ -139,7 +148,13 @@ export function ToursPage() {
           <div className="lg:col-span-2 space-y-6 min-w-0">
             <div className="card-surface overflow-hidden">
               <div className="relative h-60 sm:h-80">
-                <img src={t.image_url} alt={t.title} className="h-full w-full object-cover" />
+                <SmartImage
+                  src={t.image_url}
+                  alt={t.title}
+                  location={t.city || t.destination_name}
+                  category="tour"
+                  className="h-full w-full object-cover"
+                />
                 <span className="absolute left-4 top-4 rounded-full bg-orange-500 px-3 py-1 text-xs font-bold text-white flex items-center gap-1.5 shadow-md">
                   <Calendar className="h-3.5 w-3.5" /> {t.duration_days} Days
                 </span>
@@ -344,10 +359,24 @@ export function ToursPage() {
               <input required value={transportInfo} onChange={(e) => setTransportInfo(e.target.value)} className="input-field mt-1 text-sm" placeholder="e.g. AC Innova + Sunset Boat Ride" />
             </div>
             <div className="sm:col-span-3">
+              <label className="text-[11px] font-semibold text-slate-500">District / State / Region (optional)</label>
+              <input value={region} onChange={(e) => setRegion(e.target.value)} className="input-field mt-1 text-sm" placeholder="e.g. Gujarat, Rajasthan (helps AI match exact location photos)" />
+            </div>
+            <div className="sm:col-span-3">
               <ImageInput
-                label="Tour Photo (URL or Upload from Device)"
+                label="Tour Photo URL (optional)"
                 value={imageUrl}
                 onChange={setImageUrl}
+                recommendContext={{
+                  title,
+                  location: destinationName,
+                  region,
+                  description: summary,
+                  kind: 'tour',
+                }}
+                autoPick={autoPickPhoto}
+                onAutoPickChange={setAutoPickPhoto}
+                onAttributionChange={setPhotoAttribution}
               />
             </div>
             <div className="sm:col-span-3">
@@ -379,7 +408,13 @@ export function ToursPage() {
               onClick={() => setParams({ slug: t.slug })}
               className="relative h-56 w-full text-left overflow-hidden"
             >
-              <img src={t.image_url} alt={t.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              <SmartImage
+                src={t.image_url}
+                alt={t.title}
+                location={t.city || t.destination_name}
+                category="tour"
+                className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
               <span className="absolute left-3 top-3 rounded-full bg-orange-500 px-3 py-1 text-xs font-bold text-white flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5" /> {t.duration_days} Days
               </span>

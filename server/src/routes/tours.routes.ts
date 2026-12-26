@@ -12,6 +12,7 @@ import { logAudit, reqMeta } from '../services/audit.service.js';
 import { sendFirebaseNotification } from '../services/firebase.service.js';
 import { realtime } from '../services/realtime.service.js';
 import { safeImageUrlSchema } from '../utils/imageUrl.js';
+import { recommendPhotos } from '../services/photoRecommend.service.js';
 
 export const toursRouter = Router();
 
@@ -63,6 +64,9 @@ const createTourSchema = z.object({
   highlights: z.array(z.string().trim().min(1).max(80)).max(12).optional().default([]),
   inclusions: z.array(z.string().trim().min(1).max(80)).max(12).optional().default([]),
   imageUrl: safeImageUrlSchema.optional(),
+  autoPickPhoto: z.boolean().optional().default(true),
+  region: z.string().trim().max(120).optional().default(''),
+  photoAttribution: z.string().trim().max(240).optional().default(''),
   isTrending: z.boolean().optional().default(true),
 });
 
@@ -73,6 +77,26 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
     const desiredName = (b.destinationName || b.destinationSlug || '').trim();
     if (!desiredName) {
       throw new NotFoundError('Please enter a destination name.');
+    }
+
+    // Safe location-accurate image resolution: never fall back to unrelated stock mountain images!
+    let resolvedImageUrl = (b.imageUrl || '').trim();
+    let resolvedAttribution = b.photoAttribution || '';
+    let resolvedMatchConfidence: string | null = null;
+    if (!resolvedImageUrl && b.autoPickPhoto !== false) {
+      const rec = await recommendPhotos({
+        title: b.title,
+        location: desiredName,
+        region: b.region,
+        description: b.summary,
+        kind: 'tour',
+        limit: 3,
+      });
+      if (rec.photos.length > 0) {
+        resolvedImageUrl = rec.photos[0].imageUrl;
+        resolvedAttribution = rec.photos[0].attribution;
+        resolvedMatchConfidence = rec.photos[0].confidence;
+      }
     }
 
     // Match existing destination by slug, name, or city; otherwise auto-create so ANY typed name works!
@@ -89,21 +113,19 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
     } else {
       destId = crypto.randomUUID();
       const destSlug = `${desiredName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${destId.slice(0, 5)}`;
-      const fallbackImg =
-        b.imageUrl ||
-        'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1000&q=80';
       await db.query(
         `INSERT INTO destinations
          (id, slug, name, city, state, country, category, description, best_season, avg_budget_inr, rating, review_count, latitude, longitude, image_url, is_popular, data_source)
-         VALUES ($1,$2,$3,$4,'India','India','Tour',$5,'All Year',$6,4.6,0,22.9734,78.6569,$7,FALSE,'PARTNER_CREATED')`,
+         VALUES ($1,$2,$3,$4,$5,'India','Tour',$6,'All Year',$7,4.6,0,22.9734,78.6569,$8,FALSE,'PARTNER_CREATED')`,
         [
           destId,
           destSlug,
           desiredName,
           desiredName,
+          b.region || 'India',
           `Tours & travel experiences in ${desiredName}.`,
           Math.max(1000, Math.round(b.priceInr)),
-          fallbackImg,
+          resolvedImageUrl,
         ]
       );
     }
@@ -111,9 +133,6 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
     const id = crypto.randomUUID();
     const slug = `${b.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${id.slice(0, 6)}`;
     const pricePaise = Math.round(b.priceInr * 100);
-    const img =
-      b.imageUrl ||
-      'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1000&q=80';
 
     await db.query(
       `INSERT INTO tour_packages
@@ -132,7 +151,7 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
         JSON.stringify(b.highlights),
         JSON.stringify(b.inclusions),
         b.transportInfo,
-        img,
+        resolvedImageUrl,
         b.isTrending,
       ]
     );
@@ -151,7 +170,14 @@ toursRouter.post('/', requireRole('TOUR_OPERATOR', 'SUPER_ADMIN'), validateBody(
       entityId: id,
       status: 'SUCCESS',
       ...meta,
-      metadata: { title: b.title, destination: desiredName, pricePaise, durationDays: b.durationDays },
+      metadata: {
+        title: b.title,
+        destination: desiredName,
+        pricePaise,
+        durationDays: b.durationDays,
+        photoMatchConfidence: resolvedMatchConfidence,
+        photoAttribution: resolvedAttribution || null,
+      },
     });
 
     res.status(201).json({ tour: created.rows[0] });

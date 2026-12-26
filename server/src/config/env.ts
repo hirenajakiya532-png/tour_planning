@@ -57,6 +57,10 @@ const EnvSchema = z.object({
   RAZORPAY_KEY_SECRET: z.string().optional().default(''),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional().default(''),
 
+  // Optional external stock photo APIs (server-side only; never exposed to client)
+  UNSPLASH_ACCESS_KEY: z.string().optional().default(''),
+  PEXELS_API_KEY: z.string().optional().default(''),
+
   // SMTP
   SMTP_HOST: z.string().optional().default(''),
   SMTP_PORT: z.coerce.number().int().default(587),

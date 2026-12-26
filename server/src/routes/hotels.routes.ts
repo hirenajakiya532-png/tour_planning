@@ -12,6 +12,7 @@ import { logAudit, reqMeta } from '../services/audit.service.js';
 import { realtime } from '../services/realtime.service.js';
 import { sendFirebaseNotification } from '../services/firebase.service.js';
 import { safeImageUrlSchema } from '../utils/imageUrl.js';
+import { recommendPhotos } from '../services/photoRecommend.service.js';
 
 export const hotelsRouter = Router();
 
@@ -85,6 +86,7 @@ const createPartnerHotelSchema = z.object({
   checkInTime: z.string().regex(/^\d{2}:\d{2}$/).default('14:00'),
   checkOutTime: z.string().regex(/^\d{2}:\d{2}$/).default('11:00'),
   photoUrl: safeImageUrlSchema.optional(),
+  autoPickPhoto: z.boolean().optional().default(true),
   contactPhone: z.string().trim().min(7).max(30).optional(),
   contactEmail: z.string().trim().email().max(255).optional(),
   amenities: z.array(z.string().trim().min(1).max(40)).max(12).optional().default(['Free Wi-Fi', '24h Reception']),
@@ -175,9 +177,18 @@ hotelsRouter.post(
       const roomId = crypto.randomUUID();
       const slug = `${b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${hotelId.slice(0, 6)}`;
       const pricePaise = Math.round(b.pricePerNightInr * 100);
-      const photo =
-        b.photoUrl ||
-        'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1000&q=80';
+      let photo = (b.photoUrl || '').trim();
+      if (!photo && b.autoPickPhoto !== false) {
+        const rec = await recommendPhotos({
+          title: b.name,
+          location: b.city,
+          region: b.address,
+          description: b.description,
+          kind: 'hotel',
+          limit: 3,
+        });
+        if (rec.photos.length > 0) photo = rec.photos[0].imageUrl;
+      }
 
       const created = await withTransaction(async (tx) => {
         await tx.query(
@@ -196,7 +207,7 @@ hotelsRouter.post(
             b.starRating,
             pricePaise,
             JSON.stringify(b.amenities),
-            JSON.stringify([photo]),
+            JSON.stringify(photo ? [photo] : []),
             dest.latitude,
             dest.longitude,
             b.contactPhone || req.user!.phone || null,

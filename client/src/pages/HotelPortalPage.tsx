@@ -26,6 +26,7 @@ import { formatDate, formatInrFromPaise, statusBadgeClass } from '../lib/utils';
 import { PartnerShell } from '../components/layout/PartnerShell';
 import { QrScannerPanel } from '../components/pass/QrScannerPanel';
 import { ImageInput } from '../components/ui/ImageInput';
+import { SmartImage } from '../components/ui/SmartImage';
 
 type Tab = 'overview' | 'properties' | 'requests' | 'scanner' | 'notify';
 
@@ -360,7 +361,7 @@ export function HotelPortalPage() {
                   </div>
                   <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 mb-3">
                     {(h.photos || []).map((src, i) => (
-                      <img key={`${src}-${i}`} src={src} alt={h.name} className="h-16 w-24 shrink-0 rounded-xl object-cover border border-slate-200 dark:border-navy-700" />
+                      <SmartImage key={`${src}-${i}`} src={src} alt={h.name} location={h.address} category="hotel" className="h-16 w-24 shrink-0 rounded-xl object-cover border border-slate-200 dark:border-navy-700" />
                     ))}
                   </div>
                   <div className="space-y-2">
@@ -368,7 +369,12 @@ export function HotelPortalPage() {
                       compact
                       value={pDraft}
                       onChange={(val) => setNewPhotoByHotel((p) => ({ ...p, [h.id]: val }))}
-                      placeholder="Paste hotel photo URL or upload from device"
+                      placeholder="Paste direct hotel photo URL or use AI Recommend Photos"
+                      recommendContext={{
+                        title: h.name,
+                        location: h.address,
+                        kind: 'hotel',
+                      }}
                     />
                     <button
                       type="button"
@@ -467,9 +473,16 @@ export function HotelPortalPage() {
               <input type="number" min={1} max={5} value={starRating} onChange={(e) => setStarRating(Number(e.target.value))} className="input-field text-sm" placeholder="Stars (1-5)" />
               <div className="sm:col-span-2">
                 <ImageInput
-                  label="Main Hotel Photo (Paste URL or Upload from Device)"
+                  label="Main Hotel Photo URL (optional)"
                   value={photoUrl}
                   onChange={setPhotoUrl}
+                  recommendContext={{
+                    title: name,
+                    location: city,
+                    region: address,
+                    description,
+                    kind: 'hotel',
+                  }}
                 />
               </div>
               <input type="time" value={checkInTime} onChange={(e) => setCheckInTime(e.target.value)} className="input-field text-sm" />

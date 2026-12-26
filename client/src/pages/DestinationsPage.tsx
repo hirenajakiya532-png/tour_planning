@@ -6,6 +6,7 @@ import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatInr, formatInrFromPaise, addDaysIso } from '../lib/utils';
 import { RouteMap } from '../components/maps/RouteMap';
+import { SmartImage } from '../components/ui/SmartImage';
 
 const CATEGORIES = ['All', 'Beach', 'Heritage', 'Mountains', 'Nature', 'Luxury', 'Spiritual', 'Adventure'];
 
@@ -272,7 +273,7 @@ export function DestinationsPage() {
               className="card-surface overflow-hidden text-left group hover:-translate-y-1"
             >
               <div className="relative h-44 overflow-hidden">
-                <img src={String(d.image_url)} alt={String(d.name)} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                <SmartImage src={String(d.image_url || '')} alt={String(d.name)} location={String(d.city || d.name)} category="destination" className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" />
                 <span className="absolute top-3 right-3 rounded-full bg-white/95 px-2 py-0.5 text-xs font-bold text-navy-900 flex items-center gap-1">
                   <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {String(d.rating)}
                 </span>

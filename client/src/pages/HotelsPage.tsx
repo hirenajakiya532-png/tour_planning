@@ -6,6 +6,7 @@ import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { addDaysIso, formatInrFromPaise, generateIdempotencyKey } from '../lib/utils';
 import { ReviewsSection } from '../components/reviews/ReviewsSection';
+import { SmartImage } from '../components/ui/SmartImage';
 
 interface Hotel {
   id: string;
@@ -95,7 +96,7 @@ export function HotelsPage() {
         </button>
 
         <div className="card-surface overflow-hidden">
-          <img src={hotel.photos?.[0]} alt={hotel.name} className="h-56 sm:h-72 w-full object-cover" />
+          <SmartImage src={hotel.photos?.[0]} alt={hotel.name} location={hotel.city} category="hotel" className="h-56 sm:h-72 w-full object-cover" />
           {(hotel.photos || []).length > 1 && (
             <div className="flex gap-2 overflow-x-auto p-3 bg-slate-50 dark:bg-navy-950">
               {hotel.photos.map((p, idx) => (
@@ -293,7 +294,7 @@ export function HotelsPage() {
         {(listQ.data?.hotels || []).map((h) => (
           <button key={h.id} onClick={() => setParams({ slug: h.slug })} className="card-surface overflow-hidden text-left group hover:-translate-y-1">
             <div className="relative h-52 overflow-hidden">
-              <img src={h.photos?.[0]} alt={h.name} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" />
+              <SmartImage src={h.photos?.[0]} alt={h.name} location={h.city} category="hotel" className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" />
               <span className="absolute top-3 right-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-navy-900 flex items-center gap-1">
                 <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" /> {h.rating}
               </span>

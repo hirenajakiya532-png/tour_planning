@@ -24,6 +24,7 @@ import { formatDate, formatInrFromPaise, statusBadgeClass } from '../lib/utils';
 import { PartnerShell } from '../components/layout/PartnerShell';
 import { QrScannerPanel } from '../components/pass/QrScannerPanel';
 import { ImageInput } from '../components/ui/ImageInput';
+import { SmartImage } from '../components/ui/SmartImage';
 
 type Tab = 'overview' | 'tours' | 'requests' | 'scanner' | 'notify';
 
@@ -35,6 +36,7 @@ export function TourPortalPage() {
   // Create Tour Form (Free-text destination name — no dropdown restriction!)
   const [title, setTitle] = useState('');
   const [destinationName, setDestinationName] = useState('');
+  const [region, setRegion] = useState('');
   const [durationDays, setDurationDays] = useState(3);
   const [priceInr, setPriceInr] = useState('7500');
   const [maxGroupSize, setMaxGroupSize] = useState(15);
@@ -43,6 +45,8 @@ export function TourPortalPage() {
   const [highlightsText, setHighlightsText] = useState('');
   const [inclusionsText, setInclusionsText] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [photoAttribution, setPhotoAttribution] = useState('');
+  const [autoPickPhoto, setAutoPickPhoto] = useState(true);
 
   // Notify Clients State (Tour Operator's own clients ONLY)
   const [notifyTourId, setNotifyTourId] = useState('');
@@ -81,14 +85,19 @@ export function TourPortalPage() {
         highlights: highlightsText.split(',').map((s) => s.trim()).filter(Boolean),
         inclusions: inclusionsText.split(',').map((s) => s.trim()).filter(Boolean),
         imageUrl: imageUrl.trim() || undefined,
+        region: region.trim(),
+        autoPickPhoto,
+        photoAttribution,
       }),
     onSuccess: () => {
       setTitle('');
       setDestinationName('');
+      setRegion('');
       setSummary('');
       setHighlightsText('');
       setInclusionsText('');
       setImageUrl('');
+      setPhotoAttribution('');
       qc.invalidateQueries({ queryKey: ['operator-portal'] });
       qc.invalidateQueries({ queryKey: ['tours'] });
       qc.invalidateQueries({ queryKey: ['home-tours'] });
@@ -261,11 +270,22 @@ export function TourPortalPage() {
               <textarea required rows={2} value={summary} onChange={(e) => setSummary(e.target.value)} className="input-field text-sm sm:col-span-2" placeholder="Full tour itinerary / summary" />
               <input value={highlightsText} onChange={(e) => setHighlightsText(e.target.value)} className="input-field text-sm" placeholder="Highlights (comma-separated)" />
               <input value={inclusionsText} onChange={(e) => setInclusionsText(e.target.value)} className="input-field text-sm" placeholder="Inclusions (comma-separated)" />
+              <input value={region} onChange={(e) => setRegion(e.target.value)} className="input-field text-sm sm:col-span-2" placeholder="District / State / Region (optional, e.g. Gujarat, Rajasthan — improves AI photo match)" />
               <div className="sm:col-span-2">
                 <ImageInput
-                  label="Tour Photo (Paste URL or Upload from Device)"
+                  label="Tour Photo URL (optional)"
                   value={imageUrl}
                   onChange={setImageUrl}
+                  recommendContext={{
+                    title,
+                    location: destinationName,
+                    region,
+                    description: summary,
+                    kind: 'tour',
+                  }}
+                  autoPick={autoPickPhoto}
+                  onAutoPickChange={setAutoPickPhoto}
+                  onAttributionChange={setPhotoAttribution}
                 />
               </div>
             </div>
@@ -277,7 +297,13 @@ export function TourPortalPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             {tours.map((t) => (
               <div key={String(t.id)} className="card-surface overflow-hidden">
-                <img src={String(t.image_url)} alt={String(t.title)} className="h-40 w-full object-cover" />
+                <SmartImage
+                  src={String(t.image_url || '')}
+                  alt={String(t.title)}
+                  location={String(t.destination_name || t.city || t.title)}
+                  category="tour"
+                  className="h-40 w-full object-cover"
+                />
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="font-display font-bold text-navy-900 dark:text-white">{String(t.title)}</h3>
