@@ -58,6 +58,7 @@ export function ToursPage() {
   const toursQ = useQuery({
     queryKey: ['tours'],
     queryFn: () => api.get<{ tours: Tour[] }>('/tours'),
+    refetchOnMount: 'always',
   });
 
   const detailQ = useQuery({

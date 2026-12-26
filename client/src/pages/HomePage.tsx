@@ -85,22 +85,27 @@ export function HomePage() {
   const destQ = useQuery({
     queryKey: ['home-destinations'],
     queryFn: () => api.get<{ destinations: Destination[] }>('/destinations?popular=true'),
+    refetchOnMount: 'always',
   });
   const hotelsQ = useQuery({
     queryKey: ['home-hotels'],
     queryFn: () => api.get<{ hotels: Hotel[] }>('/hotels'),
+    refetchOnMount: 'always',
   });
   const toursQ = useQuery({
     queryKey: ['home-tours'],
-    queryFn: () => api.get<{ tours: Tour[] }>('/tours?trending=true'),
+    queryFn: () => api.get<{ tours: Tour[] }>('/tours'),
+    refetchOnMount: 'always',
   });
   const restQ = useQuery({
     queryKey: ['home-restaurants'],
     queryFn: () => api.get<{ restaurants: Restaurant[] }>('/restaurants'),
+    refetchOnMount: 'always',
   });
   const reviewsQ = useQuery({
     queryKey: ['home-reviews'],
     queryFn: () => api.get<{ reviews: Review[] }>('/reviews/featured'),
+    refetchOnMount: 'always',
   });
 
   const handleSearch = (e: React.FormEvent) => {
@@ -337,7 +342,7 @@ export function HomePage() {
           </Link>
         </div>
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {(hotelsQ.data?.hotels || []).slice(0, 3).map((h) => (
+          {(hotelsQ.data?.hotels || []).map((h) => (
             <Link key={h.id} to={`/hotels?slug=${h.slug}`} className="card-surface overflow-hidden group">
               <div className="relative h-48 overflow-hidden">
                 <SmartImage
@@ -415,28 +420,57 @@ export function HomePage() {
 
       {/* CUSTOMER REVIEWS */}
       <section className="mx-auto max-w-7xl px-4 pt-20 sm:px-6 lg:px-8">
-        <div className="text-center">
-          <span className="text-xs font-bold uppercase tracking-wider text-orange-500">Traveler Stories</span>
-          <h2 className="mt-1 font-display text-3xl font-extrabold text-navy-900 dark:text-white">
-            Loved by Modern Explorers
-          </h2>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Guest Feedback</p>
+            <h2 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-navy-900 dark:text-white">
+              Recent traveler reviews
+            </h2>
+          </div>
         </div>
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {(reviewsQ.data?.reviews || []).map((rev) => (
-            <div key={rev.id} className="card-surface p-6">
-              <div className="flex items-center gap-1 text-amber-400">
-                {'★'.repeat(rev.rating)}
-              </div>
-              <h3 className="mt-3 font-display font-bold text-navy-900 dark:text-white">{rev.title}</h3>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                “{rev.comment}”
-              </p>
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-navy-800">
-                <span className="font-semibold text-navy-900 dark:text-white">{rev.author_name}</span>
-                <span className="uppercase">{rev.target_type === 'RESTAURANT' ? 'FOOD' : rev.target_type}</span>
-              </div>
-            </div>
-          ))}
+        <div className="mt-8 grid gap-5 md:grid-cols-3">
+          {(reviewsQ.data?.reviews || []).map((rev) => {
+            const initial = (rev.author_name || 'G').trim().charAt(0).toUpperCase();
+            const typeLabel =
+              rev.target_type === 'RESTAURANT'
+                ? 'Dining'
+                : rev.target_type === 'HOTEL'
+                ? 'Hotel Stay'
+                : rev.target_type === 'TOUR'
+                ? 'Tour Package'
+                : 'Destination';
+            return (
+              <article
+                key={rev.id}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-slate-300 dark:border-navy-800 dark:bg-navy-900"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      {typeLabel}
+                    </span>
+                    <span className="inline-flex items-center rounded-md bg-navy-900 px-2 py-0.5 text-xs font-bold text-white tabular-nums dark:bg-navy-800 dark:text-sky-300">
+                      {Number(rev.rating).toFixed(1)} / 5
+                    </span>
+                  </div>
+                  <h3 className="mt-4 text-sm font-semibold text-navy-900 dark:text-white">
+                    {rev.title}
+                  </h3>
+                  <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300 leading-relaxed line-clamp-4">
+                    {rev.comment}
+                  </p>
+                </div>
+                <div className="mt-5 flex items-center gap-3 border-t border-slate-100 pt-4 dark:border-navy-800">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-xs font-semibold text-slate-700 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200">
+                    {initial}
+                  </div>
+                  <span className="text-xs font-semibold text-navy-900 dark:text-white truncate">
+                    {rev.author_name}
+                  </span>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
     </div>

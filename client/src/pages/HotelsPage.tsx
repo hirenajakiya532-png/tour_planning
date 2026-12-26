@@ -55,6 +55,7 @@ export function HotelsPage() {
       api.get<{ hotels: Hotel[]; dataSourceNotice: string }>(
         `/hotels?q=${encodeURIComponent(q)}&sort=${sort}`
       ),
+    refetchOnMount: 'always',
   });
 
   const detailQ = useQuery({
